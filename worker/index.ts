@@ -442,7 +442,12 @@ async function handleApi(request: Request, env: Env, url: URL): Promise<Response
     console.error('[gala] Lỗi không mong đợi:', error instanceof Error ? (error.stack ?? error.message) : String(error));
     return json({ statusCode: 500, message: 'Máy chủ đang gặp sự cố. Vui lòng thử lại sau.' }, 500);
   } finally {
-    await prisma.$disconnect().catch(() => undefined);
+    // Kết nối đã bị máy chủ cắt thì $disconnect có thể treo mãi và Cloudflare
+    // hủy request: không chờ quá 1 giây.
+    await Promise.race([
+      prisma.$disconnect().catch(() => undefined),
+      new Promise((resolve) => setTimeout(resolve, 1000)),
+    ]);
   }
 }
 

@@ -6,6 +6,10 @@
   "main": "worker/index.ts",
   "compatibility_date": "2026-11-01",
   "compatibility_flags": ["nodejs_compat"],
+  // API chạy cạnh Supabase (AWS Tokyo): mỗi câu lệnh vài ms thay vì ~200 ms,
+  // để đồng bộ ghi hàng trăm khách không quá hạn giao dịch. Trang tĩnh vẫn
+  // phục vụ từ nơi gần người xem nhất.
+  "placement": { "region": "aws:ap-northeast-1" },
   "assets": {
     "directory": "./out",
     "binding": "ASSETS",

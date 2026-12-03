@@ -31,6 +31,7 @@ import {
   parseGalaSourceStalls,
   planGalaStallSync,
 } from '../gala-stall-sync.util';
+import { chunkRows } from '../gala-batch.util';
 
 type GalaDb = Pick<
   Prisma.TransactionClient,
@@ -181,7 +182,8 @@ export class GalaSeatSyncService {
             updatedStalls: plan.stalls.updates.length,
           };
         },
-        { timeout: 30_000 },
+        // Ghi hàng trăm khách qua mạng tới Supabase: để dư thời gian (server cũ: 30s).
+        { timeout: 60_000, maxWait: 15_000 },
       );
     } catch (error: unknown) {
       // Một tài khoản vừa tự đặt chỗ đúng lúc được gắn vào ghế khác, hay một gian
@@ -292,9 +294,9 @@ export class GalaSeatSyncService {
     eventId: string,
     plan: GalaSeatSyncPlan,
   ): Promise<void> {
-    if (plan.newSeats.length > 0) {
+    for (const batch of chunkRows(plan.newSeats)) {
       await tx.galaEventSeat.createMany({
-        data: plan.newSeats.map(({ id, tableNo, seatNo }) => ({
+        data: batch.map(({ id, tableNo, seatNo }) => ({
           id,
           eventId,
           tableNo,
@@ -341,13 +343,15 @@ export class GalaSeatSyncService {
   ): Promise<void> {
     const registeredAt = new Date();
     if (plan.newStalls.length > 0) {
-      await tx.galaEventStall.createMany({
-        data: plan.newStalls.map(({ imageKeys, ...stall }) => ({
-          ...stall,
-          eventId,
-          registeredAt: stall.registered ? registeredAt : null,
-        })),
-      });
+      for (const batch of chunkRows(plan.newStalls)) {
+        await tx.galaEventStall.createMany({
+          data: batch.map(({ imageKeys, ...stall }) => ({
+            ...stall,
+            eventId,
+            registeredAt: stall.registered ? registeredAt : null,
+          })),
+        });
+      }
       await this.addStallImages(
         tx,
         plan.newStalls.map(({ id, imageKeys }) => ({ stallId: id, imageKeys })),
@@ -382,6 +386,8 @@ export class GalaSeatSyncService {
     const data = stalls.flatMap(({ stallId, imageKeys }) =>
       imageKeys.map((key, sortOrder) => ({ stallId, key, sortOrder })),
     );
-    if (data.length > 0) await tx.galaEventStallImage.createMany({ data });
+    for (const batch of chunkRows(data)) {
+      await tx.galaEventStallImage.createMany({ data: batch });
+    }
   }
 }
