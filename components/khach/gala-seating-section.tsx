@@ -7,6 +7,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type CSSProperties,
   type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
 } from 'react';
@@ -45,11 +46,12 @@ import {
   type GalaGuestDraft,
 } from './gala-guest-booking-form';
 import {
-  GALA_LEFT_WALL_DOOR_AFTER,
+  GALA_FIXTURES,
+  GALA_STALL_WALL,
+  galaPlace,
+  galaStallBox,
   galaStallPlaceLabel,
-  galaTableHalfRows,
-  galaTableSlot,
-  groupGalaStalls,
+  galaTableBox,
 } from '@/lib/gala-venue';
 import { GalaDivider } from './gala-ornaments';
 import { GalaStallRegistrationForm } from './gala-stall-registration-form';
@@ -64,7 +66,7 @@ interface GalaSeatingSectionProps {
   onOpenMyInvitation: (invitation: GalaInvitationView) => void;
 }
 
-const ZOOM_STEPS = [1, 1.3, 1.65, 2.1] as const;
+const ZOOM_STEPS = [1, 1.4, 1.9, 2.5, 3.2] as const;
 
 function pad2(n: number): string {
   return String(n).padStart(2, '0');
@@ -208,17 +210,21 @@ export function GalaSeatingSection({
     return () => window.removeEventListener('keydown', onKey);
   }, [lightboxImgs, activeSeatId, activeTableNo, activeStallId]);
 
-  const stallZones = useMemo(
-    () => groupGalaStalls(layout.stalls),
-    [layout.stalls],
-  );
-  const tableHalfRows = useMemo(
-    () =>
-      galaTableHalfRows(
-        layout.tables.reduce((max, table) => Math.max(max, table.no), 0),
-      ),
-    [layout.tables],
-  );
+  // Gian có mã trên bản vẽ được đặt đúng chỗ; mã lạ xếp riêng dưới sơ đồ.
+  const { placedStalls, unplacedStalls } = useMemo(() => {
+    const placed: Array<{
+      stall: GalaLayoutStall;
+      box: NonNullable<ReturnType<typeof galaStallBox>>['box'];
+      zone: NonNullable<ReturnType<typeof galaStallBox>>['zone'];
+    }> = [];
+    const unplaced: GalaLayoutStall[] = [];
+    for (const stall of layout.stalls) {
+      const spot = galaStallBox(stall);
+      if (spot) placed.push({ stall, ...spot });
+      else unplaced.push(stall);
+    }
+    return { placedStalls: placed, unplacedStalls: unplaced };
+  }, [layout.stalls]);
 
   const searchResults = useMemo(() => {
     const q = normText(searchQuery);
@@ -341,7 +347,11 @@ export function GalaSeatingSection({
     }
   };
 
-  const renderStall = (stall: GalaLayoutStall) => {
+  const renderStall = (
+    stall: GalaLayoutStall,
+    style?: CSSProperties,
+    facing?: string,
+  ) => {
     const dim =
       viewFilter === 'free-seats' ||
       (viewFilter === 'free-stalls' && stall.registered);
@@ -353,12 +363,13 @@ export function GalaSeatingSection({
       <button
         key={stall.id}
         type='button'
-        className={`st-stall-btn${stall.registered ? ' is-taken' : ''}${dim ? ' is-dim' : ''}${highlight ? ' is-highlight' : ''}`}
+        className={`st-stall-btn${facing ? ` is-bar-${facing}` : ''}${stall.registered ? ' is-taken' : ''}${dim ? ' is-dim' : ''}${highlight ? ' is-highlight' : ''}`}
+        style={style}
         onClick={() => setActiveStallId(stall.id)}
         title={label}
         aria-label={label}
       >
-        {stall.code}
+        <span>{stall.code}</span>
       </button>
     );
   };
@@ -622,189 +633,114 @@ export function GalaSeatingSection({
 
           <div ref={planRef} className='st-plan'>
             <div
-              className={`st-venue${zoomIdx >= 2 ? ' is-zoomed' : ''}`}
+              className='st-venue'
               style={{ ['--plan-zoom' as string]: zoom }}
             >
-              <div className='st-hall'>
-                <div className='st-front'>
-                  <span className='st-bar'>Bar</span>
-                  <div className='st-led'>
-                    LED cánh <span>4m × 3m</span>
-                  </div>
-                  <div className='st-led is-main'>
-                    LED chính <span>10m × 3m</span>
-                  </div>
-                  <div className='st-led'>
-                    LED cánh <span>4m × 3m</span>
-                  </div>
-                  <span className='st-bar is-right'>Bar</span>
-                </div>
-
-                <div className='st-stage-zone'>
-                  <div className='st-stage'>
-                    Sân khấu <span>9,6m × 3,6m</span>
-                  </div>
-                  <span className='st-av' aria-label='Bàn kỹ thuật AV LED'>
-                    AV
-                  </span>
-                </div>
-
-                <div
-                  className='st-wall is-left'
-                  role='group'
-                  aria-label='Gian hàng dọc tường trái'
-                >
-                  <i className='st-wall-gap' style={{ flexGrow: 0.7 }} />
-                  {stallZones.left
-                    .slice(0, GALA_LEFT_WALL_DOOR_AFTER)
-                    .map(renderStall)}
-                  <i
-                    className='st-wall-gap is-door'
-                    style={{ flexGrow: 0.9 }}
+              <div
+                className='st-floor'
+                role='group'
+                aria-label='Mặt bằng sảnh Cattleya'
+              >
+                {GALA_FIXTURES.map((fixture, i) => (
+                  <div
+                    key={i}
+                    className={`st-fx is-${fixture.kind}`}
+                    style={galaPlace(fixture)}
                     aria-hidden='true'
-                  />
-                  {stallZones.left
-                    .slice(GALA_LEFT_WALL_DOOR_AFTER)
-                    .map(renderStall)}
-                  <i className='st-wall-gap' style={{ flexGrow: 1.4 }} />
-                </div>
+                  >
+                    {fixture.label && (
+                      <span>
+                        {fixture.label}
+                        {fixture.note && <small>{fixture.note}</small>}
+                      </span>
+                    )}
+                  </div>
+                ))}
 
-                <div
-                  className='st-tables'
-                  style={{ ['--half-rows' as string]: tableHalfRows }}
-                >
-                  {layout.tables.map((table) => {
-                    const free = table.seats.filter(
-                      (seat) => !seat.registered,
-                    ).length;
-                    const isFull = table.seats.length > 0 && free === 0;
-                    const isMyTable = table.seats.some((seat) =>
-                      mySeatIds.has(seat.id),
-                    );
-                    const dimTable =
-                      (viewFilter === 'free-seats' && isFull) ||
-                      viewFilter === 'free-stalls';
-                    const slot = galaTableSlot(table.no);
+                {placedStalls.map(({ stall, box, zone }) =>
+                  renderStall(stall, galaPlace(box), GALA_STALL_WALL[zone]),
+                )}
 
-                    return (
-                      <div
-                        key={table.no}
-                        className={`st-table${isFull ? ' is-full' : ''}${isMyTable ? ' is-mine' : ''}${dimTable ? ' is-dim' : ''}`}
-                        style={{
-                          gridColumn: slot.column,
-                          gridRow: `${slot.row} / span 2`,
-                        }}
-                      >
-                        <div className='st-mini'>
-                          <button
-                            type='button'
-                            className='st-mini-center'
-                            style={{
-                              ['--rim' as string]: rimGradient(table.seats),
-                            }}
-                            onClick={() => setActiveTableNo(table.no)}
-                            aria-label={`Bàn ${pad2(table.no)}, ${isFull ? 'đã đầy' : `còn ${free} chỗ`}`}
-                          >
-                            <span>{pad2(table.no)}</span>
-                          </button>
-                          {table.seats.map((seat, i) => {
-                            const angle =
-                              ((360 / table.seats.length) * i - 90) *
-                              (Math.PI / 180);
-                            const r = 39;
-                            const x = `${(50 + r * Math.cos(angle)).toFixed(2)}%`;
-                            const y = `${(50 + r * Math.sin(angle)).toFixed(2)}%`;
-                            const label = seat.registered
-                              ? `Bàn ${pad2(table.no)} · Ghế ${seat.no}: ${seat.name}${seat.checkedIn ? ' (đã có mặt)' : ''}`
-                              : `Bàn ${pad2(table.no)} · Ghế ${seat.no}, còn trống`;
-                            return (
-                              <button
-                                key={seat.id}
-                                type='button'
-                                className={`st-mini-seat${seatStateClass(seat, mySeatIds)}`}
-                                style={{
-                                  ['--x' as string]: x,
-                                  ['--y' as string]: y,
-                                }}
-                                onClick={() => setActiveSeatId(seat.id)}
-                                title={label}
-                                aria-label={label}
-                              >
-                                {seat.no}
-                              </button>
-                            );
-                          })}
-                        </div>
-                        <p className='st-table-free' aria-hidden='true'>
-                          {isFull ? (
-                            'Đã đầy'
-                          ) : (
-                            <>
-                              Còn {free}
-                              <span> chỗ</span>
-                            </>
-                          )}
-                        </p>
+                {layout.tables.map((table) => {
+                  const free = table.seats.filter(
+                    (seat) => !seat.registered,
+                  ).length;
+                  const isFull = table.seats.length > 0 && free === 0;
+                  const isMyTable = table.seats.some((seat) =>
+                    mySeatIds.has(seat.id),
+                  );
+                  const dimTable =
+                    (viewFilter === 'free-seats' && isFull) ||
+                    viewFilter === 'free-stalls';
+
+                  return (
+                    <div
+                      key={table.no}
+                      className={`st-table${isFull ? ' is-full' : ''}${isMyTable ? ' is-mine' : ''}${dimTable ? ' is-dim' : ''}`}
+                      style={galaPlace(galaTableBox(table.no))}
+                    >
+                      <div className='st-mini'>
+                        <button
+                          type='button'
+                          className='st-mini-center'
+                          style={{
+                            ['--rim' as string]: rimGradient(table.seats),
+                          }}
+                          onClick={() => setActiveTableNo(table.no)}
+                          title={`Bàn ${pad2(table.no)} · ${isFull ? 'Đã đầy' : `Còn ${free} chỗ`}`}
+                          aria-label={`Bàn ${pad2(table.no)}, ${isFull ? 'đã đầy' : `còn ${free} chỗ`}`}
+                        >
+                          <span>{pad2(table.no)}</span>
+                        </button>
+                        {table.seats.map((seat, i) => {
+                          const angle =
+                            ((360 / table.seats.length) * i - 90) *
+                            (Math.PI / 180);
+                          const r = 39;
+                          const x = `${(50 + r * Math.cos(angle)).toFixed(2)}%`;
+                          const y = `${(50 + r * Math.sin(angle)).toFixed(2)}%`;
+                          const label = seat.registered
+                            ? `Bàn ${pad2(table.no)} · Ghế ${seat.no}: ${seat.name}${seat.checkedIn ? ' (đã có mặt)' : ''}`
+                            : `Bàn ${pad2(table.no)} · Ghế ${seat.no}, còn trống`;
+                          return (
+                            <button
+                              key={seat.id}
+                              type='button'
+                              className={`st-mini-seat${seatStateClass(seat, mySeatIds)}`}
+                              style={{
+                                ['--x' as string]: x,
+                                ['--y' as string]: y,
+                              }}
+                              onClick={() => setActiveSeatId(seat.id)}
+                              title={label}
+                              aria-label={label}
+                            >
+                              {seat.no}
+                            </button>
+                          );
+                        })}
                       </div>
-                    );
-                  })}
-                </div>
-
-                <div
-                  className='st-wall is-right'
-                  role='group'
-                  aria-label='Gian hàng dọc tường phải'
-                >
-                  {stallZones.right.map(renderStall)}
-                </div>
-
-                <div
-                  className='st-wall is-bottom'
-                  role='group'
-                  aria-label='Gian hàng tường cuối hội trường'
-                >
-                  <i className='st-wall-gap' style={{ flexGrow: 0.5 }} />
-                  {stallZones['bottom-left'].map(renderStall)}
-                  <i
-                    className='st-wall-gap is-door'
-                    style={{ flexGrow: 1.4 }}
-                    aria-hidden='true'
-                  />
-                  {stallZones['bottom-right'].map(renderStall)}
-                  <i className='st-wall-gap' style={{ flexGrow: 0.4 }} />
-                </div>
+                    </div>
+                  );
+                })}
               </div>
 
-              <div className='st-main-door'>
-                <span>Cửa chính</span>
-              </div>
-
-              <div className='st-lobby'>
-                <p className='st-lobby-label'>Sảnh đón</p>
-                <div className='st-lobby-row'>
-                  <span className='st-fixture'>Bàn lễ tân</span>
-                  <span className='st-fixture is-backdrop'>
-                    Backdrop <small>7,4m × 3m</small>
-                  </span>
-                </div>
+              {unplacedStalls.length > 0 && (
                 <div
-                  className='st-lobby-row'
+                  className='st-extra-stalls'
                   role='group'
-                  aria-label='Gian hàng ngoài sảnh đón'
+                  aria-label='Gian hàng khác'
                 >
-                  <div className='st-wall is-lobby'>
-                    {stallZones.lobby.map(renderStall)}
-                  </div>
-                  <span className='st-fixture'>Quầy teabreak</span>
+                  {unplacedStalls.map((stall) => renderStall(stall))}
                 </div>
-              </div>
+              )}
             </div>
           </div>
 
           <p className='st-note'>
-            Sơ đồ theo mặt bằng sảnh Cattleya. Số ở giữa là số bàn, bàn 01 gần sân
-            khấu nhất. Gian hàng doanh nghiệp A01–A20, B01–B20 nằm dọc tường và
-            ngoài sảnh đón.
+            Sơ đồ đúng mặt bằng sảnh Cattleya. Số ở giữa là số bàn, bàn 01 gần sân
+            khấu nhất. Gian hàng A01–A20, B01–B20 nằm dọc tường và ngoài sảnh đón.
+            Bấm + để phóng to.
           </p>
         </div>
       </div>

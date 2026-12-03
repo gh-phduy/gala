@@ -443,207 +443,312 @@
 
 /* Mặt bằng theo bản vẽ sảnh Cattleya: gian hàng dọc tường trái, phải và tường
    cuối; 42 bàn xếp 6 dãy so le; cửa chính ở giữa tường cuối, mở ra sảnh đón. */
+/* Mặt bằng đúng bản vẽ sảnh Cattleya: mọi món đặt theo toạ độ đo từ bản vẽ
+   (lib/gala-venue.ts), tính phần trăm của khung .st-floor nên co giãn cùng nhau.
+   Cỡ chữ theo cqw của khung để nhãn lớn nhỏ theo sơ đồ. */
 .st-venue {
-  --wall: clamp(26px, 4.6vw, 58px);
-  --wall-gap: clamp(3px, 0.5vw, 6px);
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
   width: calc(100% * var(--plan-zoom, 1));
   /* globals.css ép mọi phần tử max-width: 100% dưới 540px, làm nút phóng to mất tác dụng. */
   max-width: none;
-  padding: clamp(8px, 1.8vw, 24px);
+  padding: clamp(6px, 1.4vw, 20px);
 }
 
-.st-hall {
-  display: grid;
-  grid-template-columns: var(--wall) minmax(0, 1fr) var(--wall);
-  grid-template-rows: auto auto 1fr auto;
-  gap: clamp(6px, 1.2vw, 16px) clamp(5px, 1.4vw, 20px);
-  padding: clamp(6px, 1.2vw, 16px);
-  border: 2px solid var(--dh-line);
-  border-radius: clamp(8px, 1.2vw, 14px);
-  background: rgba(255, 255, 255, 0.35);
+.st-floor {
+  container-type: inline-size;
+  position: relative;
+  width: 100%;
+  max-width: none;
+  aspect-ratio: 1138 / 1377;
 }
 
-.st-front {
-  display: grid;
-  grid-column: 1 / -1;
-  grid-template-columns: 0.75fr 1fr 2.5fr 1fr 0.75fr;
-  align-items: start;
-  gap: clamp(4px, 1vw, 14px);
-}
-
-.st-bar {
-  align-self: stretch;
+.st-fx {
+  position: absolute;
   display: grid;
   place-items: center;
-  min-height: 100%;
-  border: solid var(--dh-line);
-  border-width: 0 0 2.5px 2.5px;
-  border-radius: 0 0 0 6px;
-  font-size: clamp(0.6rem, 1vw, 0.85rem);
+  box-sizing: border-box;
+  overflow: hidden;
+  font-size: 1.05cqw;
   font-weight: 600;
+  line-height: 1.15;
+  text-align: center;
   color: var(--dh-bronze);
 }
 
-.st-bar.is-right {
-  border-width: 0 2.5px 2.5px 0;
-  border-radius: 0 0 6px 0;
+.st-fx span {
+  display: block;
 }
 
-.st-led {
-  padding: clamp(5px, 0.8vw, 10px) 4px;
-  border: 1.5px solid var(--dh-gold);
-  border-radius: clamp(6px, 0.9vw, 12px);
+.st-fx small {
+  display: block;
+  font-size: 0.82em;
+  font-weight: 500;
+}
+
+.st-fx.is-building {
+  overflow: visible;
+  border: max(1px, 0.13cqw) solid var(--dh-line);
+}
+
+.st-fx.is-hall {
+  overflow: visible;
+  border: max(1.5px, 0.25cqw) solid #b87a10;
+  background: rgba(255, 255, 255, 0.42);
+}
+
+.st-fx.is-room,
+.st-fx.is-spiral-room {
+  border: max(1px, 0.1cqw) solid var(--dh-line);
+  background: rgba(255, 255, 255, 0.4);
+}
+
+.st-fx.is-wc,
+.st-fx.is-lift {
+  border: max(1px, 0.1cqw) solid #9aa6cf;
+  background: #e8ecf6;
+  font-family: var(--dh-display);
+  font-size: 1.9cqw;
+  font-weight: 800;
+  color: #34437a;
+}
+
+.st-fx.is-lift {
+  background: #f0f3fa;
+  font-size: 1.4cqw;
+}
+
+.st-fx.is-spiral {
+  border: max(1px, 0.15cqw) solid #b87a10;
+  border-radius: 50%;
+  background: var(--dh-satin);
+  font-size: 1.5cqw;
+  font-weight: 700;
+  color: var(--dh-navy);
+}
+
+.st-fx.is-led {
+  border: max(1px, 0.12cqw) solid var(--dh-gold);
+  border-radius: 0.4cqw;
   background: linear-gradient(180deg, #16397f, #071a44);
-  font-size: clamp(0.6rem, 1.1vw, 0.92rem);
-  font-weight: 600;
-  line-height: 1.35;
-  text-align: center;
+  font-size: 0.95cqw;
   color: #ffe9a6;
 }
 
-.st-led span {
-  display: block;
-  font-weight: 500;
+.st-fx.is-led span {
+  display: flex;
+  gap: 0.6em;
+  align-items: baseline;
+}
+
+.st-fx.is-led small {
   color: #d4dcf0;
 }
 
-.st-stage-zone {
-  display: flex;
-  grid-column: 2;
-  grid-row: 2;
-  justify-content: center;
-  align-items: flex-start;
-  gap: clamp(3px, 0.6vw, 8px);
-  /* Bàn đầu cách sân khấu 3 m. */
-  padding-bottom: clamp(6px, 2vw, 30px);
-}
-
-.st-stage {
-  /* Sân khấu 9,6 m nằm ngay dưới LED chính 10 m. */
-  width: min(440px, 50%);
-  padding: clamp(10px, 2vw, 30px) 8px;
-  border: 1.5px solid #b87a10;
-  border-radius: 6px 6px 14px 14px;
+.st-fx.is-stage {
+  border: max(1px, 0.13cqw) solid #b87a10;
+  border-radius: 0.3cqw;
   background: var(--dh-satin);
   box-shadow:
     inset 0 2px 0 #fff8da,
-    0 20px 34px -16px rgba(150, 92, 8, 0.7);
+    0 1.6cqw 2.6cqw -1.2cqw rgba(150, 92, 8, 0.7);
   font-family: var(--dh-display);
-  font-size: clamp(0.9rem, 2vw, 1.6rem);
+  font-size: 2.3cqw;
   font-weight: 800;
-  line-height: 1.2;
   letter-spacing: 0.06em;
-  text-align: center;
   text-transform: uppercase;
   color: var(--dh-navy);
 }
 
-.st-stage span {
-  display: block;
-  margin-top: 2px;
+.st-fx.is-stage small {
+  margin-top: 0.2em;
   font-family: var(--dh-sans, inherit);
-  font-size: 0.5em;
-  font-weight: 600;
+  font-size: 0.45em;
   letter-spacing: 0.02em;
   text-transform: none;
   color: var(--dh-bronze);
 }
 
-.st-av {
-  padding: 3px 4px;
-  border: 1px solid #0f6fa8;
-  border-radius: 4px;
+.st-fx.is-step {
+  border: max(1px, 0.08cqw) solid #b87a10;
+  background: #edc56b;
+}
+
+.st-fx.is-av,
+.st-fx.is-backdrop,
+.st-fx.is-dressing {
+  border: max(1px, 0.1cqw) solid #0f6fa8;
   background: #e3f3fc;
-  font-size: clamp(0.5rem, 0.8vw, 0.7rem);
+  font-size: 0.75cqw;
   font-weight: 700;
-  line-height: 1;
   color: #0f4f78;
 }
 
-.st-wall {
+.st-fx.is-backdrop span {
   display: flex;
-  flex-direction: column;
-  gap: var(--wall-gap);
+  gap: 0.6em;
+  align-items: baseline;
 }
 
-.st-wall.is-left {
-  grid-column: 1;
-  grid-row: 2 / 4;
+.st-fx.is-dressing {
+  font-size: 0.95cqw;
 }
 
-.st-wall.is-right {
-  grid-column: 3;
-  grid-row: 2 / 4;
+.st-fx.is-bar {
+  border-radius: 0.2cqw;
+  background: #b87a10;
 }
 
-.st-wall.is-bottom,
-.st-wall.is-lobby {
-  flex-direction: row;
-  min-height: clamp(26px, 3.4vw, 40px);
+.st-fx.is-bar-label {
+  font-size: 1.4cqw;
 }
 
-.st-wall.is-bottom {
-  grid-column: 1 / -1;
-  grid-row: 4;
+.st-fx.is-pillar {
+  border-radius: 50%;
+  background: var(--dh-navy);
 }
 
-.st-wall-gap {
-  flex: 1 1 0;
+.st-fx.is-cabinet {
+  background: #d99b22;
 }
 
-/* Khoảng trống trước cửa: vạch đứt trên tường. */
-.st-wall-gap.is-door {
-  background: repeating-linear-gradient(
-      180deg,
-      var(--dh-line) 0 4px,
-      transparent 4px 8px
-    )
-    left / 2px 100% no-repeat;
+.st-fx.is-ccdc {
+  border: max(1px, 0.08cqw) solid #a8adb5;
+  background: #f1f2f4;
+  font-size: 0.5cqw;
+  color: #5d636c;
 }
 
-.st-wall.is-bottom .st-wall-gap.is-door {
-  background: repeating-linear-gradient(
-      90deg,
-      var(--dh-line) 0 4px,
-      transparent 4px 8px
-    )
-    center bottom / 100% 2px no-repeat;
+.st-fx.is-ccdc span {
+  writing-mode: vertical-rl;
 }
 
+.st-fx.is-door-left,
+.st-fx.is-door-right,
+.st-fx.is-door-main {
+  border: max(1px, 0.1cqw) solid #c8891a;
+  background: #fbeec7;
+}
+
+.st-fx.is-door-left {
+  border-radius: 100% 0 0 100% / 50% 0 0 50%;
+}
+
+.st-fx.is-door-right {
+  border-radius: 0 100% 100% 0 / 0 50% 50% 0;
+}
+
+.st-fx.is-door-main {
+  border-radius: 0 0 50% 50% / 0 0 100% 100%;
+}
+
+.st-fx.is-reception,
+.st-fx.is-teabreak {
+  border: max(1px, 0.1cqw) solid var(--dh-line);
+  background: #fff;
+  font-size: 0.85cqw;
+}
+
+.st-fx.is-reception span {
+  writing-mode: vertical-rl;
+}
+
+.st-fx.is-cocktail {
+  border: max(1px, 0.08cqw) solid #c9bfa8;
+  border-radius: 50%;
+  background: #ebe5d8;
+}
+
+.st-fx.is-label,
+.st-fx.is-label-vertical {
+  overflow: visible;
+  font-size: 1.25cqw;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--dh-navy);
+}
+
+.st-fx.is-label-vertical {
+  font-size: 1.7cqw;
+  color: #b87a10;
+}
+
+.st-fx.is-label-vertical span {
+  writing-mode: vertical-rl;
+  rotate: 180deg;
+}
+
+/* Gian hàng: bàn trưng bày (thanh vàng) quay vào hội trường, hai ghế phía sau. */
 .st-stall-btn {
-  flex: 1 1 0;
+  position: relative;
   min-width: 0;
-  min-height: 22px;
   padding: 0;
   border: 1.5px solid var(--dh-line);
-  border-radius: clamp(4px, 0.7vw, 9px);
+  border-radius: 4px;
   background: #fff;
-  font-size: clamp(0.6rem, 1.05vw, 0.9rem);
-  font-weight: 600;
+  font-weight: 700;
   line-height: 1;
-  color: var(--dh-bronze);
+  color: var(--dh-navy);
   cursor: pointer;
   transition:
     opacity 0.25s ease,
     box-shadow 0.2s ease;
 }
 
+.st-floor .st-stall-btn {
+  position: absolute;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  border-width: max(1px, 0.12cqw);
+  border-radius: 0.35cqw;
+  font-size: 0.92cqw;
+}
+
+.st-stall-btn span {
+  position: relative;
+  z-index: 1;
+  text-shadow:
+    0 0 2px #fff,
+    0 0 2px #fff;
+}
+
+.st-floor .st-stall-btn::before {
+  content: '';
+  position: absolute;
+  background: #f3d885;
+}
+
+.st-stall-btn.is-bar-right::before {
+  inset: 0 0 0 auto;
+  width: 44%;
+}
+
+.st-stall-btn.is-bar-left::before {
+  inset: 0 auto 0 0;
+  width: 44%;
+}
+
+.st-stall-btn.is-bar-top::before {
+  inset: 0 0 auto;
+  height: 44%;
+}
+
 .st-stall-btn:hover {
+  z-index: 3;
   box-shadow: 0 0 0 2px var(--dh-gold);
 }
 
 .st-stall-btn.is-taken {
   border-color: #b87a10;
   background: var(--dh-satin);
-  color: var(--dh-navy);
+}
+
+.st-floor .st-stall-btn.is-taken::before {
+  background: #c8891a;
 }
 
 .st-stall-btn.is-highlight {
   border-color: var(--dh-navy);
-  color: var(--dh-navy);
   box-shadow: 0 0 0 1px var(--dh-navy);
 }
 
@@ -652,123 +757,29 @@
   opacity: 0.26;
 }
 
-.st-main-door {
+.st-extra-stalls {
   display: flex;
-  justify-content: center;
-  margin-top: -2px;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 12px;
 }
 
-.st-main-door span {
-  padding: 3px 14px 4px;
-  border: 2px solid var(--dh-gold);
-  border-top: 0;
-  border-radius: 0 0 10px 10px;
-  background: var(--dh-satin);
-  font-size: clamp(0.6rem, 1vw, 0.85rem);
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--dh-navy);
-}
-
-.st-lobby {
-  display: grid;
-  gap: clamp(5px, 0.8vw, 10px);
-  margin-top: clamp(8px, 1.4vw, 16px);
-  padding: clamp(6px, 1.2vw, 14px);
-  border: 1.5px dashed var(--dh-line);
-  border-radius: clamp(8px, 1.2vw, 14px);
-}
-
-.gala-page-shell .st-lobby-label {
-  margin: 0;
-  font-size: clamp(0.62rem, 1vw, 0.85rem);
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--dh-bronze);
-}
-
-.st-lobby-row {
-  display: flex;
-  align-items: stretch;
-  gap: clamp(5px, 1vw, 14px);
-}
-
-.st-wall.is-lobby {
-  flex: 3 1 0;
-}
-
-.st-fixture {
-  display: grid;
-  flex: 1 1 0;
-  place-items: center;
-  padding: 4px;
-  border: 1px solid var(--dh-line);
-  border-radius: 6px;
-  background: rgba(255, 255, 255, 0.6);
-  font-size: clamp(0.56rem, 0.95vw, 0.8rem);
-  font-weight: 600;
-  line-height: 1.2;
-  text-align: center;
-  color: var(--dh-bronze);
-}
-
-.st-fixture.is-backdrop {
-  flex-grow: 2;
-  border-color: #0f6fa8;
-  background: #e3f3fc;
-  color: #0f4f78;
-}
-
-.st-fixture small {
-  font-size: 0.85em;
-  font-weight: 500;
-}
-
-/* 6 dãy bàn, lối đi giữa; mỗi bàn chiếm 2 nửa hàng để dãy 2 và 5 lùi nửa bàn. */
-.st-tables {
-  display: grid;
-  grid-column: 2;
-  grid-row: 3;
-  grid-template-columns:
-    repeat(3, minmax(0, 1fr)) clamp(4px, 2.2vw, 30px)
-    repeat(3, minmax(0, 1fr));
-  grid-template-rows: repeat(var(--half-rows, 15), minmax(0, 1fr));
-  column-gap: clamp(1px, 0.5vw, 8px);
-  width: 100%;
+.st-extra-stalls .st-stall-btn {
+  padding: 8px 12px;
+  font-size: 0.85rem;
 }
 
 .st-table {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  align-content: start;
-  justify-items: center;
-  padding-bottom: clamp(4px, 1vw, 14px);
+  position: absolute;
+  z-index: 1;
   transition: opacity 0.25s ease;
-  container-type: inline-size;
-}
-
-/* Điện thoại, chưa phóng to: chữ "Còn x chỗ" rộng hơn ô bàn, đè sang bàn bên.
-   Màu viền bàn đã cho biết bàn đầy hay còn chỗ. */
-@container (max-width: 58px) {
-  .gala-page-shell .st-table-free {
-    display: none;
-  }
 }
 
 .st-mini {
   container-type: inline-size;
   position: relative;
   width: 100%;
-  max-width: 300px;
   aspect-ratio: 1;
-}
-
-@media (min-width: 1024px) {
-  .st-venue:not(.is-zoomed) .st-mini {
-    max-width: 172px;
-  }
 }
 
 .st-mini-center {
@@ -863,7 +874,7 @@
 }
 
 /* Bàn quá nhỏ để đọc số ghế: ghế thành chấm màu, cả ô bàn là vùng chạm. */
-@container (max-width: 92px) {
+@container (max-width: 80px) {
   .st-mini .st-mini-seat {
     border-width: 1px;
     color: transparent;
@@ -873,22 +884,13 @@
   .st-mini-center::after {
     content: '';
     position: absolute;
-    inset: -54% -54% -92%;
+    inset: -26%;
     z-index: 5;
   }
-}
-
-.gala-page-shell .st-table-free {
-  font-size: clamp(0.74rem, 1.2vw, 0.95rem);
-  font-weight: 600;
-  line-height: 1.5;
-  white-space: nowrap;
-  color: var(--dh-navy);
-}
-
-.gala-page-shell .st-table.is-full .st-table-free {
-  font-weight: 500;
-  color: var(--dh-bronze);
+  /* Số bàn vừa mặt bàn: cỡ chữ theo ô bàn, không theo cỡ tối thiểu 0.8rem. */
+  .st-mini-center span {
+    font-size: 26cqw;
+  }
 }
 
 .gala-page-shell .st-note {
@@ -1796,14 +1798,6 @@
     font-weight: 600;
     line-height: 1.4;
     color: var(--dh-navy);
-  }
-
-  .st-venue:not(.is-zoomed) .st-table-free span {
-    display: none;
-  }
-
-  .st-led span {
-    display: none;
   }
 
   .st-overlay {
