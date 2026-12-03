@@ -790,23 +790,29 @@
   opacity: 0.26;
 }
 
+/* Nhãn và 5 gian ngoài sảnh nằm gọn trên một hàng, kể cả màn điện thoại. */
 .st-extra-stalls {
   display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
+  flex-wrap: nowrap;
+  gap: clamp(4px, 1vw, 8px);
+  align-items: center;
   margin-top: 12px;
 }
 
-.st-extra-stalls span {
-  align-self: center;
-  font-size: 0.85rem;
+.st-extra-stalls > span {
+  flex: none;
+  font-size: clamp(0.74rem, 2.6vw, 0.85rem);
   font-weight: 600;
+  line-height: 1.2;
   color: var(--dh-bronze);
 }
 
 .st-extra-stalls .st-stall-btn {
-  padding: 8px 12px;
-  font-size: 0.85rem;
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 64px;
+  padding: 8px 0;
+  font-size: clamp(0.74rem, 2.6vw, 0.85rem);
 }
 
 .st-extra-stalls .st-stall-btn span {
@@ -836,6 +842,13 @@
 .st-venue-toggle:hover {
   border-color: var(--dh-gold);
   box-shadow: 0 0 0 2px rgba(217, 155, 34, 0.25);
+}
+
+/* Màn hẹp: chỉ giữ "Xem toàn bộ mặt bằng" để nút nằm trên một dòng. */
+@media (max-width: 480px) {
+  .st-venue-toggle-more {
+    display: none;
+  }
 }
 
 .st-venue-toggle svg {

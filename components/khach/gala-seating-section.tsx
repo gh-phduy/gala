@@ -794,7 +794,12 @@ export function GalaSeatingSection({
               </>
             ) : (
               <>
-                Xem toàn bộ mặt bằng: sảnh đón, WC, thang máy{' '}
+                <span>
+                  Xem toàn bộ mặt bằng
+                  <span className='st-venue-toggle-more'>
+                    : sảnh đón, WC, thang máy
+                  </span>
+                </span>
                 <ChevronDown aria-hidden='true' />
               </>
             )}
