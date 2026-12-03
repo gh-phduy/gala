@@ -377,6 +377,39 @@ async function proxyImage(url: URL): Promise<Response> {
   });
 }
 
+/**
+ * Chuỗi copy từ Supabase hay dính dấu nháy, khoảng trắng, cặp ngoặc của
+ * `[YOUR-PASSWORD]`, hoặc mật khẩu có `@ # / ? :` chưa mã hóa nên không phải URL
+ * hợp lệ. Mật khẩu là phần giữa dấu `:` sau tên đăng nhập và dấu `@` cuối cùng.
+ */
+export function normalizeDatabaseUrl(raw: string): string | null {
+  const value = raw.trim().replace(/^["']|["']$/g, '').trim();
+  const match = /^(postgres(?:ql)?:\/\/)([^:/@]+):(.*)@([^@/]+\/[^@]*)$/.exec(value);
+  if (!match) {
+    try {
+      return new URL(value).protocol.startsWith('postgres') ? value : null;
+    } catch {
+      return null;
+    }
+  }
+  const [, scheme, user, rawPassword, rest] = match;
+  let password = rawPassword;
+  if (password.startsWith('[') && password.endsWith(']')) password = password.slice(1, -1);
+  try {
+    // Đã mã hóa sẵn thì giải ra trước để không mã hóa hai lần.
+    password = decodeURIComponent(password);
+  } catch {
+    // Có dấu % lẻ: coi là ký tự thường.
+  }
+  const candidate = `${scheme}${user}:${encodeURIComponent(password)}@${rest}`;
+  try {
+    new URL(candidate);
+    return candidate;
+  } catch {
+    return null;
+  }
+}
+
 async function handleApi(request: Request, env: Env, url: URL): Promise<Response> {
   if (request.method === 'GET' && url.pathname === '/api/proxy-image') {
     return proxyImage(url);
@@ -384,8 +417,13 @@ async function handleApi(request: Request, env: Env, url: URL): Promise<Response
   if (!env.DATABASE_URL) {
     return json({ statusCode: 503, message: 'Máy chủ chưa được nối cơ sở dữ liệu (DATABASE_URL).' }, 503);
   }
+  const connectionString = normalizeDatabaseUrl(env.DATABASE_URL);
+  if (!connectionString) {
+    console.error('[gala] DATABASE_URL không đúng dạng postgresql://user:mật-khẩu@host:cổng/db');
+    return json({ statusCode: 503, message: 'Chuỗi kết nối cơ sở dữ liệu chưa đúng. Vui lòng đặt lại DATABASE_URL.' }, 503);
+  }
   const prisma = new PrismaClient({
-    adapter: new PrismaPg({ connectionString: env.DATABASE_URL }),
+    adapter: new PrismaPg({ connectionString }),
   });
   try {
     if (request.method === 'GET' && url.pathname.startsWith(GALA_PHOTO_PATH)) {
