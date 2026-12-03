@@ -44,6 +44,13 @@ import {
   GalaGuestBookingForm,
   type GalaGuestDraft,
 } from './gala-guest-booking-form';
+import {
+  GALA_LEFT_WALL_DOOR_AFTER,
+  galaStallPlaceLabel,
+  galaTableHalfRows,
+  galaTableSlot,
+  groupGalaStalls,
+} from '@/lib/gala-venue';
 import { GalaDivider } from './gala-ornaments';
 import { GalaStallRegistrationForm } from './gala-stall-registration-form';
 import { useGalaScrollLock } from './use-gala-scroll-lock';
@@ -201,13 +208,16 @@ export function GalaSeatingSection({
     return () => window.removeEventListener('keydown', onKey);
   }, [lightboxImgs, activeSeatId, activeTableNo, activeStallId]);
 
-  const leftStalls = useMemo(
-    () => layout.stalls.filter((s) => s.side === 'left'),
+  const stallZones = useMemo(
+    () => groupGalaStalls(layout.stalls),
     [layout.stalls],
   );
-  const rightStalls = useMemo(
-    () => layout.stalls.filter((s) => s.side === 'right'),
-    [layout.stalls],
+  const tableHalfRows = useMemo(
+    () =>
+      galaTableHalfRows(
+        layout.tables.reduce((max, table) => Math.max(max, table.no), 0),
+      ),
+    [layout.tables],
   );
 
   const searchResults = useMemo(() => {
@@ -615,16 +625,9 @@ export function GalaSeatingSection({
               className={`st-venue${zoomIdx >= 2 ? ' is-zoomed' : ''}`}
               style={{ ['--plan-zoom' as string]: zoom }}
             >
-              <div
-                className='st-wing'
-                role='group'
-                aria-label='Gian hàng cánh trái A01 đến A20'
-              >
-                {leftStalls.map(renderStall)}
-              </div>
-
               <div className='st-hall'>
                 <div className='st-front'>
+                  <span className='st-bar'>Bar</span>
                   <div className='st-led'>
                     LED cánh <span>4m × 3m</span>
                   </div>
@@ -634,10 +637,42 @@ export function GalaSeatingSection({
                   <div className='st-led'>
                     LED cánh <span>4m × 3m</span>
                   </div>
+                  <span className='st-bar is-right'>Bar</span>
                 </div>
-                <div className='st-stage'>Sân khấu</div>
 
-                <div className='st-tables'>
+                <div className='st-stage-zone'>
+                  <div className='st-stage'>
+                    Sân khấu <span>9,6m × 3,6m</span>
+                  </div>
+                  <span className='st-av' aria-label='Bàn kỹ thuật AV LED'>
+                    AV
+                  </span>
+                </div>
+
+                <div
+                  className='st-wall is-left'
+                  role='group'
+                  aria-label='Gian hàng dọc tường trái'
+                >
+                  <i className='st-wall-gap' style={{ flexGrow: 0.7 }} />
+                  {stallZones.left
+                    .slice(0, GALA_LEFT_WALL_DOOR_AFTER)
+                    .map(renderStall)}
+                  <i
+                    className='st-wall-gap is-door'
+                    style={{ flexGrow: 0.9 }}
+                    aria-hidden='true'
+                  />
+                  {stallZones.left
+                    .slice(GALA_LEFT_WALL_DOOR_AFTER)
+                    .map(renderStall)}
+                  <i className='st-wall-gap' style={{ flexGrow: 1.4 }} />
+                </div>
+
+                <div
+                  className='st-tables'
+                  style={{ ['--half-rows' as string]: tableHalfRows }}
+                >
                   {layout.tables.map((table) => {
                     const free = table.seats.filter(
                       (seat) => !seat.registered,
@@ -649,11 +684,16 @@ export function GalaSeatingSection({
                     const dimTable =
                       (viewFilter === 'free-seats' && isFull) ||
                       viewFilter === 'free-stalls';
+                    const slot = galaTableSlot(table.no);
 
                     return (
                       <div
                         key={table.no}
                         className={`st-table${isFull ? ' is-full' : ''}${isMyTable ? ' is-mine' : ''}${dimTable ? ' is-dim' : ''}`}
+                        style={{
+                          gridColumn: slot.column,
+                          gridRow: `${slot.row} / span 2`,
+                        }}
                       >
                         <div className='st-mini'>
                           <button
@@ -709,21 +749,62 @@ export function GalaSeatingSection({
                     );
                   })}
                 </div>
+
+                <div
+                  className='st-wall is-right'
+                  role='group'
+                  aria-label='Gian hàng dọc tường phải'
+                >
+                  {stallZones.right.map(renderStall)}
+                </div>
+
+                <div
+                  className='st-wall is-bottom'
+                  role='group'
+                  aria-label='Gian hàng tường cuối hội trường'
+                >
+                  <i className='st-wall-gap' style={{ flexGrow: 0.5 }} />
+                  {stallZones['bottom-left'].map(renderStall)}
+                  <i
+                    className='st-wall-gap is-door'
+                    style={{ flexGrow: 1.4 }}
+                    aria-hidden='true'
+                  />
+                  {stallZones['bottom-right'].map(renderStall)}
+                  <i className='st-wall-gap' style={{ flexGrow: 0.4 }} />
+                </div>
               </div>
 
-              <div
-                className='st-wing'
-                role='group'
-                aria-label='Gian hàng cánh phải B01 đến B20'
-              >
-                {rightStalls.map(renderStall)}
+              <div className='st-main-door'>
+                <span>Cửa chính</span>
+              </div>
+
+              <div className='st-lobby'>
+                <p className='st-lobby-label'>Sảnh đón</p>
+                <div className='st-lobby-row'>
+                  <span className='st-fixture'>Bàn lễ tân</span>
+                  <span className='st-fixture is-backdrop'>
+                    Backdrop <small>7,4m × 3m</small>
+                  </span>
+                </div>
+                <div
+                  className='st-lobby-row'
+                  role='group'
+                  aria-label='Gian hàng ngoài sảnh đón'
+                >
+                  <div className='st-wall is-lobby'>
+                    {stallZones.lobby.map(renderStall)}
+                  </div>
+                  <span className='st-fixture'>Quầy teabreak</span>
+                </div>
               </div>
             </div>
           </div>
 
           <p className='st-note'>
-            Số ở giữa là số bàn. Hai bên sơ đồ, A01–A20 và B01–B20, là gian hàng
-            doanh nghiệp.
+            Sơ đồ theo mặt bằng sảnh Cattleya. Số ở giữa là số bàn, bàn 01 gần sân
+            khấu nhất. Gian hàng doanh nghiệp A01–A20, B01–B20 nằm dọc tường và
+            ngoài sảnh đón.
           </p>
         </div>
       </div>
@@ -981,7 +1062,7 @@ export function GalaSeatingSection({
       {activeStall && (
         <GalaSheet
           title={`Gian hàng ${activeStall.code}`}
-          subtitle={activeStall.side === 'left' ? 'Cánh trái' : 'Cánh phải'}
+          subtitle={galaStallPlaceLabel(activeStall)}
           onClose={() => {
             setActiveStallId(null);
             registerStallMutation.reset();

@@ -34,7 +34,7 @@ import {
 } from '@/hooks/queries/admin/gala-check-in/gala-check-in-queries';
 import type { GalaAdminStall } from '@/types/admin/gala-check-in.type';
 import { GalaStallPicker } from './gala-stall-picker';
-import { galaStallSideLabel } from './gala-stall-side';
+import { galaStallPlaceLabel } from '@/lib/gala-venue';
 
 type StallConfirm =
   | { kind: 'release' }
@@ -155,7 +155,7 @@ export function GalaStallDetailDialog({
               <DialogDescription className='truncate text-base'>
                 {picking
                   ? stall.company
-                  : `Gian ${stall.code} · ${galaStallSideLabel(stall.side)}`}
+                  : `Gian ${stall.code} · ${galaStallPlaceLabel(stall)}`}
               </DialogDescription>
             </div>
             <button
@@ -311,7 +311,7 @@ export function GalaStallDetailDialog({
                 ? `${stall.company} sẽ không còn trên sơ đồ, ảnh sản phẩm bị gỡ khỏi gian, và doanh nghiệp khác có thể đăng ký gian này ngay. Thao tác này không khôi phục được.`
                 : target.registered
                   ? `${stall.company} sang gian ${target.code}, ${target.company} sang gian ${stall.code}. Liên hệ và ảnh sản phẩm đi theo từng doanh nghiệp.`
-                  : `${stall.company} cùng liên hệ và ảnh sản phẩm chuyển sang gian ${target.code} (${galaStallSideLabel(target.side).toLowerCase()}). Gian ${stall.code} trống lại để doanh nghiệp khác đăng ký.`}
+                  : `${stall.company} cùng liên hệ và ảnh sản phẩm chuyển sang gian ${target.code} (${galaStallPlaceLabel(target).toLowerCase()}). Gian ${stall.code} trống lại để doanh nghiệp khác đăng ký.`}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <div className='grid gap-3'>

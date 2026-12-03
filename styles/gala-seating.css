@@ -441,34 +441,187 @@
   scrollbar-color: var(--dh-gold) transparent;
 }
 
+/* Mặt bằng theo bản vẽ sảnh Cattleya: gian hàng dọc tường trái, phải và tường
+   cuối; 42 bàn xếp 6 dãy so le; cửa chính ở giữa tường cuối, mở ra sảnh đón. */
 .st-venue {
-  display: grid;
-  grid-template-columns: clamp(27px, 5vw, 60px) minmax(0, 1fr) clamp(
-      27px,
-      5vw,
-      60px
-    );
-  gap: clamp(6px, 1.6vw, 22px);
+  --wall: clamp(26px, 4.6vw, 58px);
+  --wall-gap: clamp(3px, 0.5vw, 6px);
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
   width: calc(100% * var(--plan-zoom, 1));
   /* globals.css ép mọi phần tử max-width: 100% dưới 540px, làm nút phóng to mất tác dụng. */
   max-width: none;
   padding: clamp(8px, 1.8vw, 24px);
 }
 
-.st-wing {
+.st-hall {
+  display: grid;
+  grid-template-columns: var(--wall) minmax(0, 1fr) var(--wall);
+  grid-template-rows: auto auto 1fr auto;
+  gap: clamp(6px, 1.2vw, 16px) clamp(5px, 1.4vw, 20px);
+  padding: clamp(6px, 1.2vw, 16px);
+  border: 2px solid var(--dh-line);
+  border-radius: clamp(8px, 1.2vw, 14px);
+  background: rgba(255, 255, 255, 0.35);
+}
+
+.st-front {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: 0.75fr 1fr 2.5fr 1fr 0.75fr;
+  align-items: start;
+  gap: clamp(4px, 1vw, 14px);
+}
+
+.st-bar {
+  align-self: stretch;
+  display: grid;
+  place-items: center;
+  min-height: 100%;
+  border: solid var(--dh-line);
+  border-width: 0 0 2.5px 2.5px;
+  border-radius: 0 0 0 6px;
+  font-size: clamp(0.6rem, 1vw, 0.85rem);
+  font-weight: 600;
+  color: var(--dh-bronze);
+}
+
+.st-bar.is-right {
+  border-width: 0 2.5px 2.5px 0;
+  border-radius: 0 0 6px 0;
+}
+
+.st-led {
+  padding: clamp(5px, 0.8vw, 10px) 4px;
+  border: 1.5px solid var(--dh-gold);
+  border-radius: clamp(6px, 0.9vw, 12px);
+  background: linear-gradient(180deg, #16397f, #071a44);
+  font-size: clamp(0.6rem, 1.1vw, 0.92rem);
+  font-weight: 600;
+  line-height: 1.35;
+  text-align: center;
+  color: #ffe9a6;
+}
+
+.st-led span {
+  display: block;
+  font-weight: 500;
+  color: #d4dcf0;
+}
+
+.st-stage-zone {
+  display: flex;
+  grid-column: 2;
+  grid-row: 2;
+  justify-content: center;
+  align-items: flex-start;
+  gap: clamp(3px, 0.6vw, 8px);
+  /* Bàn đầu cách sân khấu 3 m. */
+  padding-bottom: clamp(6px, 2vw, 30px);
+}
+
+.st-stage {
+  /* Sân khấu 9,6 m nằm ngay dưới LED chính 10 m. */
+  width: min(440px, 50%);
+  padding: clamp(10px, 2vw, 30px) 8px;
+  border: 1.5px solid #b87a10;
+  border-radius: 6px 6px 14px 14px;
+  background: var(--dh-satin);
+  box-shadow:
+    inset 0 2px 0 #fff8da,
+    0 20px 34px -16px rgba(150, 92, 8, 0.7);
+  font-family: var(--dh-display);
+  font-size: clamp(0.9rem, 2vw, 1.6rem);
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: 0.06em;
+  text-align: center;
+  text-transform: uppercase;
+  color: var(--dh-navy);
+}
+
+.st-stage span {
+  display: block;
+  margin-top: 2px;
+  font-family: var(--dh-sans, inherit);
+  font-size: 0.5em;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: none;
+  color: var(--dh-bronze);
+}
+
+.st-av {
+  padding: 3px 4px;
+  border: 1px solid #0f6fa8;
+  border-radius: 4px;
+  background: #e3f3fc;
+  font-size: clamp(0.5rem, 0.8vw, 0.7rem);
+  font-weight: 700;
+  line-height: 1;
+  color: #0f4f78;
+}
+
+.st-wall {
   display: flex;
   flex-direction: column;
-  gap: clamp(3px, 0.5vw, 6px);
+  gap: var(--wall-gap);
+}
+
+.st-wall.is-left {
+  grid-column: 1;
+  grid-row: 2 / 4;
+}
+
+.st-wall.is-right {
+  grid-column: 3;
+  grid-row: 2 / 4;
+}
+
+.st-wall.is-bottom,
+.st-wall.is-lobby {
+  flex-direction: row;
+  min-height: clamp(26px, 3.4vw, 40px);
+}
+
+.st-wall.is-bottom {
+  grid-column: 1 / -1;
+  grid-row: 4;
+}
+
+.st-wall-gap {
+  flex: 1 1 0;
+}
+
+/* Khoảng trống trước cửa: vạch đứt trên tường. */
+.st-wall-gap.is-door {
+  background: repeating-linear-gradient(
+      180deg,
+      var(--dh-line) 0 4px,
+      transparent 4px 8px
+    )
+    left / 2px 100% no-repeat;
+}
+
+.st-wall.is-bottom .st-wall-gap.is-door {
+  background: repeating-linear-gradient(
+      90deg,
+      var(--dh-line) 0 4px,
+      transparent 4px 8px
+    )
+    center bottom / 100% 2px no-repeat;
 }
 
 .st-stall-btn {
   flex: 1 1 0;
-  min-height: 26px;
+  min-width: 0;
+  min-height: 22px;
   padding: 0;
   border: 1.5px solid var(--dh-line);
-  border-radius: clamp(5px, 0.8vw, 10px);
+  border-radius: clamp(4px, 0.7vw, 9px);
   background: #fff;
-  font-size: clamp(0.64rem, 1.1vw, 0.92rem);
+  font-size: clamp(0.6rem, 1.05vw, 0.9rem);
   font-weight: 600;
   line-height: 1;
   color: var(--dh-bronze);
@@ -499,71 +652,109 @@
   opacity: 0.26;
 }
 
-.st-hall {
+.st-main-door {
   display: flex;
-  flex-direction: column;
-  align-items: center;
+  justify-content: center;
+  margin-top: -2px;
 }
 
-.st-front {
-  display: grid;
-  grid-template-columns: 1fr 2.4fr 1fr;
-  gap: clamp(5px, 1vw, 14px);
-  width: min(880px, 100%);
-}
-
-.st-led {
-  padding: clamp(5px, 0.8vw, 10px) 4px;
-  border: 1.5px solid var(--dh-gold);
-  border-radius: clamp(6px, 0.9vw, 12px);
-  background: linear-gradient(180deg, #16397f, #071a44);
-  font-size: clamp(0.64rem, 1.1vw, 0.92rem);
-  font-weight: 600;
-  line-height: 1.35;
-  text-align: center;
-  color: #ffe9a6;
-}
-
-.st-led span {
-  display: block;
-  font-weight: 500;
-  color: #d4dcf0;
-}
-
-.st-stage {
-  width: min(560px, 78%);
-  margin: clamp(6px, 1vw, 12px) 0 clamp(14px, 2.4vw, 34px);
-  padding: clamp(8px, 1.3vw, 17px) 12px clamp(10px, 1.6vw, 20px);
-  border: 1.5px solid #b87a10;
-  border-radius: 10px 10px 50% 50% / 10px 10px 46% 46%;
+.st-main-door span {
+  padding: 3px 14px 4px;
+  border: 2px solid var(--dh-gold);
+  border-top: 0;
+  border-radius: 0 0 10px 10px;
   background: var(--dh-satin);
-  box-shadow:
-    inset 0 2px 0 #fff8da,
-    0 20px 34px -16px rgba(150, 92, 8, 0.7);
-  font-family: var(--dh-display);
-  font-size: clamp(1rem, 2vw, 1.6rem);
-  font-weight: 800;
-  line-height: 1.3;
-  letter-spacing: 0.06em;
-  text-align: center;
+  font-size: clamp(0.6rem, 1vw, 0.85rem);
+  font-weight: 700;
+  letter-spacing: 0.04em;
   text-transform: uppercase;
   color: var(--dh-navy);
 }
 
+.st-lobby {
+  display: grid;
+  gap: clamp(5px, 0.8vw, 10px);
+  margin-top: clamp(8px, 1.4vw, 16px);
+  padding: clamp(6px, 1.2vw, 14px);
+  border: 1.5px dashed var(--dh-line);
+  border-radius: clamp(8px, 1.2vw, 14px);
+}
+
+.gala-page-shell .st-lobby-label {
+  margin: 0;
+  font-size: clamp(0.62rem, 1vw, 0.85rem);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--dh-bronze);
+}
+
+.st-lobby-row {
+  display: flex;
+  align-items: stretch;
+  gap: clamp(5px, 1vw, 14px);
+}
+
+.st-wall.is-lobby {
+  flex: 3 1 0;
+}
+
+.st-fixture {
+  display: grid;
+  flex: 1 1 0;
+  place-items: center;
+  padding: 4px;
+  border: 1px solid var(--dh-line);
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.6);
+  font-size: clamp(0.56rem, 0.95vw, 0.8rem);
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: center;
+  color: var(--dh-bronze);
+}
+
+.st-fixture.is-backdrop {
+  flex-grow: 2;
+  border-color: #0f6fa8;
+  background: #e3f3fc;
+  color: #0f4f78;
+}
+
+.st-fixture small {
+  font-size: 0.85em;
+  font-weight: 500;
+}
+
+/* 6 dãy bàn, lối đi giữa; mỗi bàn chiếm 2 nửa hàng để dãy 2 và 5 lùi nửa bàn. */
 .st-tables {
   display: grid;
-  flex: 1;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  align-content: space-between;
-  gap: clamp(8px, 1.6vw, 24px) clamp(3px, 1.4vw, 22px);
+  grid-column: 2;
+  grid-row: 3;
+  grid-template-columns:
+    repeat(3, minmax(0, 1fr)) clamp(4px, 2.2vw, 30px)
+    repeat(3, minmax(0, 1fr));
+  grid-template-rows: repeat(var(--half-rows, 15), minmax(0, 1fr));
+  column-gap: clamp(1px, 0.5vw, 8px);
   width: 100%;
 }
 
 .st-table {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
+  align-content: start;
   justify-items: center;
+  padding-bottom: clamp(4px, 1vw, 14px);
   transition: opacity 0.25s ease;
+  container-type: inline-size;
+}
+
+/* Điện thoại, chưa phóng to: chữ "Còn x chỗ" rộng hơn ô bàn, đè sang bàn bên.
+   Màu viền bàn đã cho biết bàn đầy hay còn chỗ. */
+@container (max-width: 58px) {
+  .gala-page-shell .st-table-free {
+    display: none;
+  }
 }
 
 .st-mini {
