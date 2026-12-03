@@ -1,0 +1,320 @@
+'use client';
+
+import { useState } from 'react';
+import { RefreshCw } from 'lucide-react';
+import { toast } from 'sonner';
+import {
+  useAdminGalaFloorplan,
+  useLoadGalaGuest,
+} from '@/hooks/queries/admin/gala-check-in/gala-check-in-queries';
+import { useIsMobile } from '@/hooks/use-mobile';
+import type {
+  GalaAdminGuest,
+  GalaPublicLayoutSeat,
+  GalaPublicLayoutTable,
+  GalaSeatTarget,
+} from '@/types/admin/gala-check-in.type';
+import { GalaFilterButtons } from './gala-filter-buttons';
+import { GalaTableSheet } from './gala-table-sheet';
+
+interface GalaLiveFloorplanTabProps {
+  onSelectGuest: (guest: GalaAdminGuest) => void;
+  /** Khách Super admin đang đổi chỗ; có giá trị thì chạm ghế là chọn chỗ mới. */
+  movingGuest: GalaAdminGuest | null;
+  onPickTarget: (target: GalaSeatTarget) => void;
+  /** Chỉ Super admin: chạm ghế trống để thêm thành viên vào. */
+  onAssignSeat?: (target: Omit<GalaSeatTarget, 'guest'>) => void;
+}
+
+type TableFilter = 'all' | 'pending' | 'free';
+
+function countSeats(table: GalaPublicLayoutTable) {
+  const taken = table.seats.filter((seat) => seat.registered);
+  const present = taken.filter((seat) => seat.checkedIn).length;
+  return {
+    taken: taken.length,
+    present,
+    pending: taken.length - present,
+    free: table.seats.length - taken.length,
+  };
+}
+
+/** Màu theo trạng thái, dùng chung cho sơ đồ, chấm nhỏ và chú thích. */
+function seatTone(seat: GalaPublicLayoutSeat): string {
+  if (!seat.registered)
+    return 'border border-muted-foreground/50 bg-background';
+  return seat.checkedIn ? 'bg-emerald-600' : 'bg-amber-300';
+}
+
+export function GalaLiveFloorplanTab({
+  onSelectGuest,
+  movingGuest,
+  onPickTarget,
+  onAssignSeat,
+}: GalaLiveFloorplanTabProps) {
+  // Tablet còn thanh menu bên trái nên ô ghế quá hẹp để chạm: dùng thẻ bàn luôn.
+  const isMobile = useIsMobile(1024);
+  const { data, isLoading, isError, isFetching, refetch } =
+    useAdminGalaFloorplan();
+  const loadGuest = useLoadGalaGuest();
+  const [filter, setFilter] = useState<TableFilter>('all');
+  // Trên điện thoại: chạm bàn rồi mới chọn ghế trong danh sách.
+  const [openTableNo, setOpenTableNo] = useState<number | null>(null);
+
+  const handleSeatClick = async (seat: GalaPublicLayoutSeat) => {
+    if (loadGuest.isPending) return;
+    const target = { seatId: seat.id, tableNo: seat.tableNo, seatNo: seat.no };
+    if (!seat.registered) {
+      if (movingGuest) {
+        setOpenTableNo(null);
+        onPickTarget({ ...target, guest: null });
+      } else if (onAssignSeat) {
+        setOpenTableNo(null);
+        onAssignSeat(target);
+      }
+      return;
+    }
+    try {
+      const res = await loadGuest.mutateAsync(seat.id);
+      setOpenTableNo(null);
+      if (movingGuest) onPickTarget({ ...target, guest: res.guest });
+      else onSelectGuest(res.guest);
+    } catch (err: unknown) {
+      const msg =
+        err instanceof Error ? err.message : 'Không tải được thông tin ghế.';
+      toast.error(msg);
+    }
+  };
+
+  const tables = data?.tables ?? [];
+  if (tables.length === 0) {
+    return (
+      <div className='rounded-2xl border border-border bg-card p-8 text-center text-base text-muted-foreground'>
+        {isLoading ? (
+          'Đang tải sơ đồ bàn tiệc…'
+        ) : (
+          <>
+            <p>
+              {isError ? 'Chưa tải được sơ đồ bàn.' : 'Sơ đồ chưa có bàn nào.'}
+            </p>
+            <button
+              type='button'
+              onClick={() => void refetch()}
+              className='mt-4 min-h-12 rounded-xl border border-border px-6 font-semibold text-foreground hover:bg-muted'
+            >
+              Tải lại
+            </button>
+          </>
+        )}
+      </div>
+    );
+  }
+
+  const filters = [
+    { key: 'all', label: 'Tất cả', test: () => true },
+    {
+      key: 'pending',
+      label: 'Chờ khách',
+      test: (table: GalaPublicLayoutTable) => countSeats(table).pending > 0,
+    },
+    {
+      key: 'free',
+      label: 'Còn ghế',
+      test: (table: GalaPublicLayoutTable) => countSeats(table).free > 0,
+    },
+  ] as const;
+  const visibleTables = tables.filter(
+    filters.find((item) => item.key === filter)?.test ?? (() => true),
+  );
+  const openIndex = tables.findIndex((table) => table.no === openTableNo);
+
+  return (
+    <div className='space-y-3 sm:space-y-4 md:rounded-2xl md:border md:border-border md:bg-card md:p-6'>
+      <GalaFilterButtons<TableFilter>
+        label='Lọc bàn'
+        value={filter}
+        onChange={setFilter}
+        options={filters.map(({ key, label, test }) => ({
+          key,
+          label,
+          count: tables.filter(test).length,
+        }))}
+      />
+
+      <div className='flex items-center justify-between gap-2'>
+        <ul className='flex flex-wrap gap-x-3 gap-y-1 text-sm font-medium'>
+          {[
+            {
+              label: 'Trống',
+              tone: 'border border-muted-foreground/50 bg-background',
+            },
+            { label: 'Chưa đến', tone: 'bg-amber-300' },
+            { label: 'Đã có mặt', tone: 'bg-emerald-600' },
+          ].map((item) => (
+            <li key={item.label} className='inline-flex items-center gap-1.5'>
+              <span className={`h-3.5 w-3.5 rounded-full ${item.tone}`} />
+              {item.label}
+            </li>
+          ))}
+        </ul>
+        <button
+          type='button'
+          onClick={() => void refetch()}
+          aria-label='Làm mới sơ đồ'
+          title='Làm mới sơ đồ'
+          className='inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-border hover:bg-muted'
+        >
+          <RefreshCw
+            className={`h-4 w-4 ${isFetching ? 'animate-spin' : ''}`}
+            aria-hidden='true'
+          />
+        </button>
+      </div>
+
+      <p className='mx-auto max-w-md rounded-b-[32px] rounded-t-lg bg-amber-300 py-2 text-center text-base font-bold text-amber-950 sm:py-3'>
+        Sân khấu
+      </p>
+
+      {visibleTables.length === 0 && (
+        <p className='py-6 text-center text-base text-muted-foreground'>
+          Không có bàn nào phù hợp.
+        </p>
+      )}
+
+      {isMobile ? (
+        <div className='grid grid-cols-3 gap-2 sm:grid-cols-4'>
+          {visibleTables.map((table) => {
+            const { taken, present, free } = countSeats(table);
+            const hasMovingGuest = table.no === movingGuest?.tableNo;
+            const summary = movingGuest
+              ? free > 0
+                ? `Còn ${free} ghế`
+                : 'Đã đầy'
+              : taken > 0
+                ? `${present}/${taken} đã đến`
+                : 'Bàn trống';
+            return (
+              <button
+                key={table.no}
+                type='button'
+                data-table={table.no}
+                onClick={() => setOpenTableNo(table.no)}
+                aria-label={`Bàn ${table.no}, ${summary}. Chạm để xem ghế`}
+                className={`flex min-h-28 flex-col items-center justify-center gap-1.5 rounded-xl border-2 px-1 py-2.5 transition active:scale-[0.97] ${
+                  hasMovingGuest
+                    ? 'border-sky-600 bg-sky-50 dark:bg-sky-950'
+                    : taken > 0 && present === taken
+                      ? 'border-emerald-600 bg-emerald-50 dark:bg-emerald-950'
+                      : 'border-border bg-background'
+                }`}
+              >
+                <span className='text-2xl font-bold leading-none tabular-nums'>
+                  {String(table.no).padStart(2, '0')}
+                </span>
+                <span className='grid grid-cols-5 gap-1' aria-hidden='true'>
+                  {table.seats.map((seat) => (
+                    <span
+                      key={seat.id}
+                      className={`h-2.5 w-2.5 rounded-full ${seatTone(seat)}`}
+                    />
+                  ))}
+                </span>
+                <span className='text-sm font-medium leading-tight text-foreground'>
+                  {summary}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      ) : (
+        <div className='grid grid-cols-3 gap-3 xl:grid-cols-5'>
+          {visibleTables.map((table) => {
+            const { taken, present } = countSeats(table);
+            return (
+              <div
+                key={table.no}
+                className='rounded-xl border border-border bg-background p-3'
+              >
+                <div className='mb-2.5 flex items-center justify-between text-sm'>
+                  <span className='font-bold'>
+                    Bàn {String(table.no).padStart(2, '0')}
+                  </span>
+                  <span
+                    className='tabular-nums text-muted-foreground'
+                    title='Đã có mặt / đã đăng ký'
+                  >
+                    {present}/{taken}
+                  </span>
+                </div>
+                <div className='grid grid-cols-5 gap-1'>
+                  {table.seats.map((seat) => {
+                    const isPresent = seat.registered && seat.checkedIn;
+                    const isMovingSeat = seat.id === movingGuest?.seatId;
+                    const label = !seat.registered
+                      ? `Bàn ${table.no}, ghế ${seat.no}: trống${
+                          onAssignSeat && !movingGuest
+                            ? '. Bấm để thêm thành viên'
+                            : ''
+                        }`
+                      : `Bàn ${table.no}, ghế ${seat.no}: ${seat.name}, ${
+                          isPresent ? 'đã có mặt' : 'chưa đến'
+                        }`;
+                    return (
+                      <button
+                        key={seat.id}
+                        type='button'
+                        disabled={
+                          isMovingSeat ||
+                          (!seat.registered && !movingGuest && !onAssignSeat)
+                        }
+                        onClick={() => void handleSeatClick(seat)}
+                        title={label}
+                        aria-label={label}
+                        data-seat={seat.id}
+                        className={`flex h-10 items-center justify-center rounded-md text-sm font-semibold transition ${
+                          isPresent
+                            ? 'bg-emerald-600 text-white hover:bg-emerald-700'
+                            : seat.registered
+                              ? 'bg-amber-300 text-amber-950 hover:bg-amber-400'
+                              : movingGuest
+                                ? 'border-2 border-dashed border-sky-600 bg-sky-50 text-sky-900 hover:bg-sky-200 dark:bg-sky-950 dark:text-sky-100 dark:hover:bg-sky-900'
+                                : onAssignSeat
+                                  ? 'border border-dashed border-muted-foreground/60 text-muted-foreground hover:border-emerald-600 hover:bg-emerald-50 hover:text-emerald-900 dark:hover:bg-emerald-950 dark:hover:text-emerald-100'
+                                  : 'border border-border text-muted-foreground'
+                        }${isMovingSeat ? ' ring-4 ring-sky-600' : ''}`}
+                      >
+                        {seat.no}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {isMobile && openIndex >= 0 && (
+        <GalaTableSheet
+          table={tables[openIndex]}
+          counts={countSeats(tables[openIndex])}
+          movingGuest={movingGuest}
+          canAssign={Boolean(onAssignSeat)}
+          loadingSeatId={loadGuest.isPending ? loadGuest.variables : undefined}
+          onPickSeat={(seat) => void handleSeatClick(seat)}
+          onPrevious={
+            openIndex > 0
+              ? () => setOpenTableNo(tables[openIndex - 1].no)
+              : undefined
+          }
+          onNext={
+            openIndex < tables.length - 1
+              ? () => setOpenTableNo(tables[openIndex + 1].no)
+              : undefined
+          }
+          onClose={() => setOpenTableNo(null)}
+        />
+      )}
+    </div>
+  );
+}

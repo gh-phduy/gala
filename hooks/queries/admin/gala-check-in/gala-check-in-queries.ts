@@ -1,0 +1,238 @@
+import {
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
+import { useSession } from '@/lib/session';
+import {
+  createAdminGalaEventApi,
+  GALA_DEFAULT_SLUG,
+} from '@/app/api/admin/gala-event-api';
+import type {
+  AdminGalaGuestsQuery,
+  ApplyGalaSeatSyncPayload,
+  AssignGalaMemberPayload,
+  ChangeGalaSeatPayload,
+  ChangeGalaStallPayload,
+  ConfirmGalaCheckInPayload,
+  ReleaseGalaSeatPayload,
+  ReleaseGalaStallPayload,
+  UndoGalaCheckInPayload,
+} from '@/types/admin/gala-check-in.type';
+
+export const galaCheckInKeys = {
+  all: ['admin', 'gala-check-in'] as const,
+  guests: (slug: string, query: AdminGalaGuestsQuery) =>
+    [...galaCheckInKeys.all, 'guests', slug, query] as const,
+  floorplan: (slug: string) =>
+    [...galaCheckInKeys.all, 'floorplan', slug] as const,
+  stalls: (slug: string) => [...galaCheckInKeys.all, 'stalls', slug] as const,
+};
+
+/** Tách khỏi `galaCheckInKeys.all` để soát vé không làm bản đang xem tải lại. */
+const galaSeatSyncKey = (slug: string) =>
+  ['admin', 'gala-seat-sync', slug] as const;
+
+function useAdminGalaApi() {
+  const { data: session } = useSession();
+  return {
+    accessToken: session?.accessToken,
+    api: createAdminGalaEventApi({
+      accessToken: session?.accessToken,
+      refreshToken: session?.refreshToken,
+      user: session?.user,
+    }),
+  };
+}
+
+export function useAdminGalaGuests(
+  query: AdminGalaGuestsQuery,
+  slug: string = GALA_DEFAULT_SLUG,
+) {
+  const { api, accessToken } = useAdminGalaApi();
+  return useQuery({
+    queryKey: galaCheckInKeys.guests(slug, query),
+    queryFn: () => api.listGuests(query, slug),
+    enabled: Boolean(accessToken),
+    placeholderData: keepPreviousData,
+    refetchInterval: 12_000,
+  });
+}
+
+export function useAdminGalaFloorplan(slug: string = GALA_DEFAULT_SLUG) {
+  const { api, accessToken } = useAdminGalaApi();
+  return useQuery({
+    queryKey: galaCheckInKeys.floorplan(slug),
+    queryFn: () => api.getFloorplanLayout(slug),
+    enabled: Boolean(accessToken),
+    refetchInterval: 10_000,
+  });
+}
+
+export function useAdminGalaStalls(slug: string = GALA_DEFAULT_SLUG) {
+  const { api, accessToken } = useAdminGalaApi();
+  return useQuery({
+    queryKey: galaCheckInKeys.stalls(slug),
+    queryFn: () => api.listStalls(slug),
+    enabled: Boolean(accessToken),
+  });
+}
+
+export function useChangeGalaStall(slug: string = GALA_DEFAULT_SLUG) {
+  const { api } = useAdminGalaApi();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: ChangeGalaStallPayload) =>
+      api.changeStall(payload, slug),
+    // Cả khi bị từ chối: thường là vì danh sách đang xem đã cũ.
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: galaCheckInKeys.all });
+    },
+  });
+}
+
+export function useReleaseGalaStall(slug: string = GALA_DEFAULT_SLUG) {
+  const { api } = useAdminGalaApi();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: ReleaseGalaStallPayload) =>
+      api.releaseStall(payload, slug),
+    // Cả khi bị từ chối: thường là vì danh sách đang xem đã cũ.
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: galaCheckInKeys.all });
+    },
+  });
+}
+
+export function useLookupGalaPhone(slug: string = GALA_DEFAULT_SLUG) {
+  const { api } = useAdminGalaApi();
+  return useMutation({
+    mutationFn: (phoneNumber: string) => api.lookupPhone(phoneNumber, slug),
+  });
+}
+
+export function useLoadGalaGuest(slug: string = GALA_DEFAULT_SLUG) {
+  const { api } = useAdminGalaApi();
+  return useMutation({
+    mutationFn: (seatId: string) => api.getGuest(seatId, slug),
+  });
+}
+
+export function useConfirmGalaCheckIn(slug: string = GALA_DEFAULT_SLUG) {
+  const { api } = useAdminGalaApi();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: ConfirmGalaCheckInPayload) =>
+      api.confirmCheckIn(payload, slug),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: galaCheckInKeys.all });
+    },
+  });
+}
+
+export function useUndoGalaCheckIn(slug: string = GALA_DEFAULT_SLUG) {
+  const { api } = useAdminGalaApi();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: UndoGalaCheckInPayload) =>
+      api.undoCheckIn(payload, slug),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: galaCheckInKeys.all });
+    },
+  });
+}
+
+export function useChangeGalaSeat(slug: string = GALA_DEFAULT_SLUG) {
+  const { api } = useAdminGalaApi();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: ChangeGalaSeatPayload) =>
+      api.changeSeat(payload, slug),
+    // Cả khi bị từ chối: thường là vì sơ đồ đang xem đã cũ.
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: galaCheckInKeys.all });
+    },
+  });
+}
+
+export function useReleaseGalaSeat(slug: string = GALA_DEFAULT_SLUG) {
+  const { api } = useAdminGalaApi();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: ReleaseGalaSeatPayload) =>
+      api.releaseSeat(payload, slug),
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: galaCheckInKeys.all });
+    },
+  });
+}
+
+export function useSetGalaInvitationEnabled(slug: string = GALA_DEFAULT_SLUG) {
+  const { api } = useAdminGalaApi();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (enabled: boolean) => api.setInvitationEnabled(enabled, slug),
+    onSettled: () => {
+      queryClient.invalidateQueries({
+        queryKey: galaCheckInKeys.floorplan(slug),
+      });
+    },
+  });
+}
+
+/** Tìm khi đã gõ đủ 2 ký tự; giữ kết quả cũ trong lúc chờ để danh sách không nháy. */
+export function useGalaMemberSearch(
+  query: string,
+  slug: string = GALA_DEFAULT_SLUG,
+) {
+  const { api, accessToken } = useAdminGalaApi();
+  const term = query.trim();
+  return useQuery({
+    queryKey: [...galaCheckInKeys.all, 'member-search', slug, term] as const,
+    queryFn: () => api.searchMembers(term, slug),
+    enabled: Boolean(accessToken) && term.length >= 2,
+    placeholderData: keepPreviousData,
+    staleTime: 15_000,
+  });
+}
+
+export function useAssignGalaMember(slug: string = GALA_DEFAULT_SLUG) {
+  const { api } = useAdminGalaApi();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: AssignGalaMemberPayload) =>
+      api.assignMember(payload, slug),
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: galaCheckInKeys.all });
+    },
+  });
+}
+
+/** Bản xem trước chỉ đổi khi người dùng bấm tải lại, không tự đổi lúc đang đọc. */
+export function useGalaSeatSyncPreview(slug: string = GALA_DEFAULT_SLUG) {
+  const { api, accessToken } = useAdminGalaApi();
+  return useQuery({
+    queryKey: galaSeatSyncKey(slug),
+    queryFn: () => api.previewSeatSync(slug),
+    enabled: Boolean(accessToken),
+    staleTime: Infinity,
+    gcTime: 0,
+    retry: false,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+  });
+}
+
+export function useApplyGalaSeatSync(slug: string = GALA_DEFAULT_SLUG) {
+  const { api } = useAdminGalaApi();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: ApplyGalaSeatSyncPayload) =>
+      api.applySeatSync(payload, slug),
+    // Cả khi lỗi: hết giờ chờ thì máy chủ vẫn có thể đã ghi xong.
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: galaCheckInKeys.all });
+    },
+  });
+}

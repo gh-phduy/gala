@@ -1,0 +1,192 @@
+@import 'tailwindcss';
+@import 'tw-animate-css';
+
+/* Token màu chép từ acta-admin (app/globals.css) để giao diện giống trang admin. */
+@theme {
+  /* Breakpoints */
+  --breakpoint-xs: 30rem; /* 480px */
+  --breakpoint-surface-duo: 33.75rem; /* 540px */
+  --breakpoint-sm: 40rem; /* 640px */
+  --breakpoint-md: 48rem; /* 768px */
+  --breakpoint-lg: 64rem; /* 1024px */
+  --breakpoint-xl: 80rem; /* 1280px */
+  --breakpoint-2xl: 96rem; /* 1536px */
+
+  /* Colors */
+  --color-background: oklch(1 0 0);
+  --color-foreground: oklch(0.147 0.004 49.25);
+  --color-card: oklch(1 0 0);
+  --color-card-foreground: oklch(0.147 0.004 49.25);
+  --color-popover: oklch(1 0 0);
+  --color-popover-foreground: oklch(0.147 0.004 49.25);
+  --color-primary: oklch(0.216 0.006 56.043);
+  --color-primary-foreground: oklch(0.985 0.001 106.423);
+  --color-secondary: oklch(0.4235 0.1184 256.59);
+  --color-secondary-foreground: oklch(0.216 0.006 56.043);
+  --color-muted: oklch(0.97 0.001 106.424);
+  --color-muted-foreground: oklch(0.553 0.013 58.071);
+  --color-accent: oklch(0.97 0.001 106.424);
+  --color-accent-foreground: oklch(0.216 0.006 56.043);
+  --color-destructive: oklch(0.577 0.245 27.325);
+  --color-destructive-foreground: oklch(0.985 0.001 106.423);
+  --color-border: oklch(0.923 0.003 48.717);
+  --color-input: oklch(0.923 0.003 48.717);
+  --color-ring: oklch(0.709 0.01 56.259);
+
+  /* Sidebar colors */
+  --color-sidebar: oklch(0.985 0.001 106.423);
+  --color-sidebar-foreground: oklch(0.147 0.004 49.25);
+  --color-sidebar-primary: oklch(0.216 0.006 56.043);
+  --color-sidebar-primary-foreground: oklch(0.985 0.001 106.423);
+  --color-sidebar-accent: oklch(0.97 0.001 106.424);
+  --color-sidebar-accent-foreground: oklch(0.216 0.006 56.043);
+  --color-sidebar-border: oklch(0.923 0.003 48.717);
+  --color-sidebar-ring: oklch(0.709 0.01 56.259);
+
+  /* Brand colors */
+  --color-brand-orange: oklch(0.7 0.15 45);
+  --color-brand-orange-foreground: oklch(1 0 0);
+  --color-brand-cream: oklch(0.95 0.02 85);
+  --color-brand-cream-foreground: oklch(0.147 0.004 49.25);
+  --color-gold: oklch(0.8 0.12 85);
+  --color-gold-foreground: oklch(0.147 0.004 49.25);
+
+  /* Chart colors */
+  --color-chart-1: oklch(0.646 0.222 41.116);
+  --color-chart-2: oklch(0.6 0.118 184.704);
+  --color-chart-3: oklch(0.398 0.07 227.392);
+  --color-chart-4: oklch(0.828 0.189 84.429);
+  --color-chart-5: oklch(0.769 0.188 70.08);
+
+  /* Modern color palette - Bộ màu 2 (tối giản, hiện đại) */
+  --color-light-yellow: #ffec00; /* Vàng sáng hơn */
+  --color-middle-yellow: #b3a500; /* Vàng trung tính */
+  --color-modern-primary: #f57c00; /* Cam sáng */
+  --color-modern-primary-foreground: #ffffff;
+  --color-modern-secondary: #ffca28; /* Vàng nhạt */
+  --color-modern-secondary-foreground: #212121;
+  --color-modern-accent: #43a047; /* Xanh lá fresh */
+  --color-modern-accent-foreground: #ffffff;
+  --color-modern-text: #212121; /* Xám than */
+  --color-modern-background: #ffffff; /* Trắng tinh */
+  /* Additional colors */
+  --color-dark-green: #0d4715;
+  --color-pale-pink: #ebe1d1;
+  --color-prime-orange: #e9762b;
+  /* Radius */
+  --radius-sm: calc(0.625rem - 4px);
+  --radius-md: calc(0.625rem - 2px);
+  --radius-lg: 0.625rem;
+  --radius-xl: calc(0.625rem + 4px);
+
+  /* Luxury auth — soft amber glow used by the gold auth button/cards. */
+  --shadow-glow-gold:
+    0 0 0 1px oklch(0.85 0.13 85 / 0.5),
+    0 8px 24px -4px oklch(0.78 0.16 75 / 0.55),
+    0 2px 8px -2px oklch(0.78 0.16 75 / 0.45);
+
+  /* Fonts */
+  --font-lux-serif: var(--font-fraunces), Georgia, serif;
+  --font-lux-mono: var(--font-jetbrains-mono), ui-monospace, monospace;
+
+  /* Luxury auth palette (light) — consumed via lux-* utilities on auth screens */
+  --color-lux-bg: #faf8f3;
+  --color-lux-surface: #ffffff;
+  --color-lux-surface-2: #f4f1e9;
+  --color-lux-ink: #161514;
+  --color-lux-ink-2: #3a3732;
+  --color-lux-muted: #6e6a62;
+  --color-lux-muted-2: #a09b91;
+  --color-lux-line: #e7e2d6;
+  --color-lux-line-2: #d8d2c4;
+  --color-lux-line-3: #c1baa9;
+  --color-lux-gold: #a8803d;
+  --color-lux-gold-2: #c99c4f;
+  --color-lux-gold-deep: #6f5322;
+  --color-lux-gold-ink: #ffffff;
+  --color-lux-emerald: #2f7d4f;
+  --color-lux-sky: #3a6ea5;
+  --color-lux-ruby: #a4402e;
+}
+
+@variant dark (&:is(.dark *));
+
+/* Dark theme overrides */
+.dark {
+  --color-background: oklch(0.147 0.004 49.25);
+  --color-foreground: oklch(0.985 0.001 106.423);
+  --color-card: oklch(0.216 0.006 56.043);
+  --color-card-foreground: oklch(0.985 0.001 106.423);
+  --color-popover: oklch(0.216 0.006 56.043);
+  --color-popover-foreground: oklch(0.985 0.001 106.423);
+  --color-primary: oklch(0.923 0.003 48.717);
+  --color-primary-foreground: oklch(0.216 0.006 56.043);
+  --color-secondary: oklch(0.4235 0.1184 256.59);
+  --color-secondary-foreground: oklch(0.985 0.001 106.423);
+  --color-muted: oklch(0.268 0.007 34.298);
+  --color-muted-foreground: oklch(0.709 0.01 56.259);
+  --color-accent: oklch(0.268 0.007 34.298);
+  --color-accent-foreground: oklch(0.985 0.001 106.423);
+  --color-destructive: oklch(0.704 0.191 22.216);
+  --color-border: oklch(1 0 0 / 10%);
+  --color-input: oklch(1 0 0 / 15%);
+  --color-ring: oklch(0.553 0.013 58.071);
+
+  --color-sidebar: oklch(0.216 0.006 56.043);
+  --color-sidebar-foreground: oklch(0.985 0.001 106.423);
+  --color-sidebar-primary: oklch(0.488 0.243 264.376);
+  --color-sidebar-primary-foreground: oklch(0.985 0.001 106.423);
+  --color-sidebar-accent: oklch(0.268 0.007 34.298);
+  --color-sidebar-accent-foreground: oklch(0.985 0.001 106.423);
+  --color-sidebar-border: oklch(1 0 0 / 10%);
+  --color-sidebar-ring: oklch(0.553 0.013 58.071);
+
+  --color-brand-cream: oklch(0.3 0.05 85);
+  --color-brand-cream-foreground: oklch(0.9 0.02 85);
+  --color-gold: oklch(0.6 0.1 85);
+  --color-gold-foreground: oklch(0.9 0.02 85);
+  /* Additional colors */
+  --color-dark-green: #0d4715;
+  --color-pale-pink: #ebe1d1;
+  --color-prime-orange: #e9762b;
+  /* Modern color palette - Dark mode */
+  --color-light-yellow: #ffec00; /* Vàng sáng hơn cho dark mode */
+  --color-middle-yellow: #b3a500; /* Vàng trung tính cho dark mode */
+  --color-modern-primary: #ff9800; /* Cam sáng hơn cho dark mode */
+  --color-modern-primary-foreground: #000000;
+  --color-modern-secondary: #ffd54f; /* Vàng sáng hơn cho dark mode */
+  --color-modern-secondary-foreground: #000000;
+  --color-modern-accent: #66bb6a; /* Xanh lá sáng hơn cho dark mode */
+  --color-modern-accent-foreground: #000000;
+  --color-modern-text: #ffffff; /* Trắng cho dark mode */
+  --color-modern-background: #121212; /* Đen tối cho dark mode */
+
+  /* Luxury auth palette (dark) */
+  --color-lux-bg: #070707;
+  --color-lux-surface: #131313;
+  --color-lux-surface-2: #1a1a1a;
+  --color-lux-ink: #faf8f5;
+  --color-lux-ink-2: #d4cfc6;
+  --color-lux-muted: #8a857d;
+  --color-lux-muted-2: #58544e;
+  --color-lux-line: #242322;
+  --color-lux-line-2: #35332f;
+  --color-lux-line-3: #4a4741;
+  --color-lux-gold: #d4af60;
+  --color-lux-gold-2: #f0cc7a;
+  --color-lux-gold-deep: #9a7b35;
+  --color-lux-gold-ink: #0b0b0b;
+  --color-lux-emerald: #4fb28a;
+  --color-lux-sky: #6b9de0;
+  --color-lux-ruby: #d76659;
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  body {
+    @apply bg-background text-foreground;
+  }
+}
