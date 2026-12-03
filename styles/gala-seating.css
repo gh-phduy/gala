@@ -679,6 +679,37 @@
   rotate: 180deg;
 }
 
+.st-fx.has-tip {
+  cursor: help;
+}
+
+.st-fx.has-tip:hover {
+  filter: brightness(1.08);
+  outline: 2px solid rgba(217, 155, 34, 0.6);
+  outline-offset: 1px;
+}
+
+/* Chú thích nổi: gắn vào body nên không bị khung sơ đồ cắt. */
+.st-plan-tip {
+  position: fixed;
+  z-index: 1000;
+  max-width: min(260px, calc(100vw - 24px));
+  padding: 6px 10px;
+  border: 1px solid #b87a10;
+  border-radius: 8px;
+  background: #07153f;
+  box-shadow: 0 8px 20px -6px rgba(3, 10, 34, 0.5);
+  font-family: var(--font-gala-sans, system-ui, sans-serif);
+  font-size: 0.82rem;
+  font-weight: 600;
+  line-height: 1.35;
+  color: #ffe9a6;
+  pointer-events: none;
+  translate: -50% calc(-100% - 14px);
+  width: max-content;
+  text-align: center;
+}
+
 /* Gian hàng: bàn trưng bày (thanh vàng) quay vào hội trường, hai ghế phía sau. */
 .st-stall-btn {
   position: relative;

@@ -212,6 +212,40 @@ export interface GalaFixture extends GalaBox {
   kind: GalaFixtureKind;
   label?: string;
   note?: string;
+  /** Chú thích khi rê chuột, thay cho chú thích chung của loại. */
+  tip?: string;
+}
+
+/** Chú thích chung theo loại; loại không có ở đây thì không hiện chú thích. */
+const FIXTURE_TIPS: Partial<Record<GalaFixtureKind, string>> = {
+  pillar: 'Cột hội trường',
+  ccdc: 'Tủ CCDC (tủ công cụ dụng cụ)',
+  cabinet: 'Quầy phụ kê sát cột (bản vẽ không ghi tên)',
+  'door-left': 'Cửa hông',
+  'door-right': 'Cửa ra Foyer',
+  'door-main': 'Cửa chính vào hội trường',
+  step: 'Bậc lên sân khấu',
+  bar: 'Quầy bar',
+  'bar-label': 'Quầy bar',
+  led: 'Màn hình LED',
+  stage: 'Sân khấu 9,6m × 3,6m',
+  av: 'Bàn kỹ thuật âm thanh, ánh sáng, LED (AV)',
+  backdrop: 'Backdrop chụp ảnh 7,4m × 3m',
+  reception: 'Bàn lễ tân đón khách',
+  teabreak: 'Quầy teabreak',
+  cocktail: 'Bàn tròn nhỏ ở sảnh',
+  wc: 'Nhà vệ sinh',
+  lift: 'Thang máy',
+  spiral: 'Thang xoắn',
+  dressing: 'Phòng thay đồ',
+};
+
+export function galaFixtureTip(fixture: GalaFixture): string | undefined {
+  if (fixture.tip) return fixture.tip;
+  if (fixture.kind === 'led' && fixture.label) {
+    return `Màn ${fixture.label}${fixture.note ? ` ${fixture.note}` : ''}`;
+  }
+  return FIXTURE_TIPS[fixture.kind];
 }
 
 const box = (
@@ -222,7 +256,8 @@ const box = (
   y1: number,
   label?: string,
   note?: string,
-): GalaFixture => ({ kind, x0, y0, x1, y1, label, note });
+  tip?: string,
+): GalaFixture => ({ kind, x0, y0, x1, y1, label, note, tip });
 
 const circle = (kind: GalaFixtureKind, cx: number, cy: number, d: number) =>
   box(kind, cx - d / 2, cy - d / 2, cx + d / 2, cy + d / 2);
@@ -241,9 +276,27 @@ export const GALA_FIXTURES: GalaFixture[] = [
   box('room', 183, 1526, 344.3, 1619),
   box('lift', 345, 1528, 404.3, 1618.3, 'TM'),
   box('lift', 405, 1528, 464.3, 1618.3, 'TM'),
-  box('label-vertical', 142.7, 1526, 183, 1619, 'Exit'),
+  box(
+    'label-vertical',
+    142.7,
+    1526,
+    183,
+    1619,
+    'Exit',
+    undefined,
+    'Lối thoát hiểm',
+  ),
   box('dressing', 70.3, 1231.3, 142, 1279, 'Phòng thay đồ'),
-  box('label-vertical', 1130, 700, 1192, 920, 'Foyer'),
+  box(
+    'label-vertical',
+    1130,
+    700,
+    1192,
+    920,
+    'Foyer',
+    undefined,
+    'Foyer, hành lang ngoài hội trường',
+  ),
   box('label', 690, 1436, 830, 1470, 'Sảnh đón'),
 
   // Phía sân khấu.
@@ -286,7 +339,16 @@ export const GALA_FIXTURES: GalaFixture[] = [
   box('door-right', 993, 493.7, 1018.3, 552.3),
   box('door-right', 993, 995.7, 1018.3, 1054.3),
   box('door-main', 537.7, 1280.7, 596.3, 1308.3),
-  box('label', 500, 1310, 634, 1332, 'Cửa chính'),
+  box(
+    'label',
+    500,
+    1310,
+    634,
+    1332,
+    'Cửa chính',
+    undefined,
+    'Cửa chính vào hội trường',
+  ),
 
   // Sảnh đón.
   box('backdrop', 687.7, 1286, 896.7, 1299.3, 'Backdrop', '7,4m × 3m'),

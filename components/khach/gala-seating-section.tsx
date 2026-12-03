@@ -10,7 +10,9 @@ import {
   type CSSProperties,
   type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
+  type RefObject,
 } from 'react';
+import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import {
   Armchair,
@@ -53,6 +55,7 @@ import {
   GALA_PLAN_HALL,
   GALA_STALL_WALL,
   galaFixtureShown,
+  galaFixtureTip,
   galaPlace,
   galaPlanRatio,
   galaStallBox,
@@ -138,6 +141,7 @@ export function GalaSeatingSection({
   // Mặc định chỉ xem hội trường; mở ra để thấy cả sảnh đón, WC, thang máy, foyer.
   const [wholeVenue, setWholeVenue] = useState(false);
   const planFrame = wholeVenue ? GALA_PLAN : GALA_PLAN_HALL;
+  const floorRef = useRef<HTMLDivElement | null>(null);
   const [viewFilter, setViewFilter] = useState<
     'all' | 'free-seats' | 'free-stalls'
   >('all');
@@ -651,6 +655,7 @@ export function GalaSeatingSection({
               style={{ ['--plan-zoom' as string]: zoom }}
             >
               <div
+                ref={floorRef}
                 className='st-floor'
                 style={{ aspectRatio: galaPlanRatio(planFrame) }}
                 role='group'
@@ -660,8 +665,9 @@ export function GalaSeatingSection({
                   galaFixtureShown(fixture, planFrame) ? (
                     <div
                       key={i}
-                      className={`st-fx is-${fixture.kind}`}
+                      className={`st-fx is-${fixture.kind}${galaFixtureTip(fixture) ? ' has-tip' : ''}`}
                       style={galaPlace(fixture, planFrame)}
+                      data-tip={galaFixtureTip(fixture)}
                       aria-hidden='true'
                     >
                       {fixture.label && (
@@ -770,6 +776,8 @@ export function GalaSeatingSection({
               )}
             </div>
           </div>
+
+          <GalaPlanTooltip targetRef={floorRef} />
 
           <button
             type='button'
@@ -1171,6 +1179,73 @@ export function GalaSeatingSection({
 }
 
 /** Ảnh khách lấy từ máy chủ ngoài, có thể chậm vài giây: luôn có chữ cái đầu ở dưới. */
+/**
+ * Chú thích khi rê chuột (hoặc chạm) vào cột, tủ, cửa… trên sơ đồ. Tự giữ
+ * trạng thái để di chuột không vẽ lại cả sơ đồ 420 ghế.
+ */
+function GalaPlanTooltip({
+  targetRef,
+}: {
+  targetRef: RefObject<HTMLDivElement | null>;
+}) {
+  const [tip, setTip] = useState<{ text: string; x: number; y: number } | null>(
+    null,
+  );
+
+  useEffect(() => {
+    const floor = targetRef.current;
+    if (!floor) return;
+    let hideTimer: ReturnType<typeof setTimeout> | undefined;
+    const show = (e: PointerEvent) => {
+      const el = (e.target as Element | null)?.closest<HTMLElement>(
+        '[data-tip]',
+      );
+      const text = el?.dataset.tip;
+      if (!text) {
+        setTip(null);
+        return;
+      }
+      setTip({ text, x: e.clientX, y: e.clientY });
+      clearTimeout(hideTimer);
+      // Màn cảm ứng không có "rời chuột": tự ẩn sau một lúc.
+      if (e.pointerType !== 'mouse') {
+        hideTimer = setTimeout(() => setTip(null), 2200);
+      }
+    };
+    const hide = (e: PointerEvent) => {
+      if (e.pointerType === 'mouse') setTip(null);
+    };
+    const hideNow = () => setTip(null);
+    floor.addEventListener('pointermove', show);
+    floor.addEventListener('pointerdown', show);
+    floor.addEventListener('pointerleave', hide);
+    window.addEventListener('scroll', hideNow, { passive: true });
+    return () => {
+      clearTimeout(hideTimer);
+      floor.removeEventListener('pointermove', show);
+      floor.removeEventListener('pointerdown', show);
+      floor.removeEventListener('pointerleave', hide);
+      window.removeEventListener('scroll', hideNow);
+    };
+  }, [targetRef]);
+
+  if (!tip) return null;
+  return createPortal(
+    <div
+      className='st-plan-tip'
+      role='tooltip'
+      // Giữ chú thích trong màn hình khi rê sát mép.
+      style={{
+        left: Math.min(Math.max(tip.x, 136), window.innerWidth - 136),
+        top: tip.y,
+      }}
+    >
+      {tip.text}
+    </div>,
+    document.body,
+  );
+}
+
 function GuestAvatar({
   name,
   photoUrl,
