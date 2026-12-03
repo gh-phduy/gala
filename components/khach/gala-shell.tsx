@@ -30,7 +30,7 @@ const greatVibes = Great_Vibes({
 /** Metadata chung của các trang khách (trang chủ, thiệp, đăng nhập). */
 export const galaMetadata: Metadata = {
   // Ảnh chia sẻ (Zalo, Facebook) cần đường dẫn đầy đủ. Đổi tên miền thì đặt NEXT_PUBLIC_SITE_URL.
-  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || 'https://gala.evnnpd.workers.dev'),
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || 'https://gala.acta-gala.workers.dev'),
   title: 'Đại hội ACTA 2026 · 05.12.2026 | Chọn chỗ ngồi & Nhận Thiệp Mời',
   description:
     'Trân trọng kính mời Quý vị đến Đại hội ACTA 2026 và Tiệc mừng hành trình 7 năm — 05.12.2026 · Luxury Palace, TP. Hồ Chí Minh.',
