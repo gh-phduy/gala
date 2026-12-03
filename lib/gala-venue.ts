@@ -22,16 +22,37 @@ export interface GalaBox {
   y1: number;
 }
 
-/** Khung sơ đồ: cả hội trường, foyer và sảnh đón trên bản vẽ. */
+/** Khung toàn bộ bản vẽ: hội trường, foyer và sảnh đón. */
 export const GALA_PLAN: GalaBox = { x0: 62, y0: 250, x1: 1200, y1: 1627 };
 
+/** Khung mặc định: hội trường, cửa hông và cửa chính, không có sảnh đón. */
+export const GALA_PLAN_HALL: GalaBox = { x0: 112, y0: 250, x1: 1026, y1: 1336 };
+
+export function galaPlanRatio(frame: GalaBox = GALA_PLAN): string {
+  return `${(frame.x1 - frame.x0).toFixed(1)} / ${(frame.y1 - frame.y0).toFixed(1)}`;
+}
+
+/** Món nằm trọn trong khung đang xem. Viền toà nhà luôn vẽ, để thấy tường. */
+export function galaFixtureShown(
+  fixture: GalaFixture,
+  frame: GalaBox,
+): boolean {
+  return (
+    fixture.kind === 'building' ||
+    (fixture.x0 >= frame.x0 &&
+      fixture.x1 <= frame.x1 &&
+      fixture.y0 >= frame.y0 &&
+      fixture.y1 <= frame.y1)
+  );
+}
+
 /** Vị trí theo phần trăm khung sơ đồ, dùng thẳng làm style. */
-export function galaPlace(box: GalaBox) {
-  const w = GALA_PLAN.x1 - GALA_PLAN.x0;
-  const h = GALA_PLAN.y1 - GALA_PLAN.y0;
+export function galaPlace(box: GalaBox, frame: GalaBox = GALA_PLAN) {
+  const w = frame.x1 - frame.x0;
+  const h = frame.y1 - frame.y0;
   return {
-    left: `${(((box.x0 - GALA_PLAN.x0) / w) * 100).toFixed(3)}%`,
-    top: `${(((box.y0 - GALA_PLAN.y0) / h) * 100).toFixed(3)}%`,
+    left: `${(((box.x0 - frame.x0) / w) * 100).toFixed(3)}%`,
+    top: `${(((box.y0 - frame.y0) / h) * 100).toFixed(3)}%`,
     width: `${(((box.x1 - box.x0) / w) * 100).toFixed(3)}%`,
     height: `${(((box.y1 - box.y0) / h) * 100).toFixed(3)}%`,
   };
@@ -65,11 +86,7 @@ export function galaTableBox(tableNo: number): GalaBox {
 // ── Gian hàng ─────────────────────────────────────────────────────────────
 
 export type GalaStallZone =
-  | 'left'
-  | 'right'
-  | 'bottom-left'
-  | 'bottom-right'
-  | 'lobby';
+  'left' | 'right' | 'bottom-left' | 'bottom-right' | 'lobby';
 
 /** Ô gian hàng: bàn trưng bày và hai ghế. */
 const vertical = (x0: number, ys: number[]) =>
@@ -78,23 +95,28 @@ const horizontal = (y0: number, xs: number[]) =>
   xs.map((x0) => ({ x0, y0, x1: x0 + 51.3, y1: y0 + 27.7 }));
 
 export const GALA_STALL_SLOTS: Record<GalaStallZone, GalaBox[]> = {
-  left: vertical(156.3, [387, 452, 517, 582, 647, 712, 777, 901, 966, 1031, 1096]),
-  right: vertical(951.7, [
-    341, 406, 471, 536, 601, 666, 731, 797, 862, 927, 992, 1057, 1122, 1187,
-  ]),
+  left: vertical(
+    156.3,
+    [387, 452, 517, 582, 647, 712, 777, 901, 966, 1031, 1096],
+  ),
+  right: vertical(
+    951.7,
+    [341, 406, 471, 536, 601, 666, 731, 797, 862, 927, 992, 1057, 1122, 1187],
+  ),
   'bottom-left': horizontal(1238.3, [209.7, 275.3, 340.7, 406.3, 471.7]),
   'bottom-right': horizontal(1238.3, [612, 677.3, 742.7, 808.3, 874.3]),
   lobby: horizontal(1577.3, [474.3, 541.3, 608.3, 675.7, 742.7]),
 };
 
 /** Phía của ô gian hàng có bàn trưng bày (quay vào hội trường); phía còn lại là hai ghế. */
-export const GALA_STALL_WALL: Record<GalaStallZone, 'left' | 'right' | 'top'> = {
-  left: 'right',
-  right: 'left',
-  'bottom-left': 'top',
-  'bottom-right': 'top',
-  lobby: 'top',
-};
+export const GALA_STALL_WALL: Record<GalaStallZone, 'left' | 'right' | 'top'> =
+  {
+    left: 'right',
+    right: 'left',
+    'bottom-left': 'top',
+    'bottom-right': 'top',
+    lobby: 'top',
+  };
 
 export interface GalaStallPlace {
   zone: GalaStallZone;
@@ -273,5 +295,7 @@ export const GALA_FIXTURES: GalaFixture[] = [
   ...[1253, 1292.3, 1332, 1371.3, 1410.7].map((y) =>
     circle('cocktail', 1157.8, y + 8.2, 16.3),
   ),
-  ...[1469, 1508.3, 1547.7].map((y) => circle('cocktail', 962.8, y + 8.2, 16.3)),
+  ...[1469, 1508.3, 1547.7].map((y) =>
+    circle('cocktail', 962.8, y + 8.2, 16.3),
+  ),
 ];

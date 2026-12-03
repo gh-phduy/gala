@@ -17,6 +17,8 @@ import {
   ArrowLeft,
   ArrowRight,
   Check,
+  ChevronDown,
+  ChevronUp,
   Globe,
   Lock,
   Minus,
@@ -47,8 +49,12 @@ import {
 } from './gala-guest-booking-form';
 import {
   GALA_FIXTURES,
+  GALA_PLAN,
+  GALA_PLAN_HALL,
   GALA_STALL_WALL,
+  galaFixtureShown,
   galaPlace,
+  galaPlanRatio,
   galaStallBox,
   galaStallPlaceLabel,
   galaTableBox,
@@ -129,6 +135,9 @@ export function GalaSeatingSection({
   onOpenMyInvitation,
 }: GalaSeatingSectionProps) {
   const [zoomIdx, setZoomIdx] = useState(0);
+  // Mặc định chỉ xem hội trường; mở ra để thấy cả sảnh đón, WC, thang máy, foyer.
+  const [wholeVenue, setWholeVenue] = useState(false);
+  const planFrame = wholeVenue ? GALA_PLAN : GALA_PLAN_HALL;
   const [viewFilter, setViewFilter] = useState<
     'all' | 'free-seats' | 'free-stalls'
   >('all');
@@ -225,6 +234,13 @@ export function GalaSeatingSection({
     }
     return { placedStalls: placed, unplacedStalls: unplaced };
   }, [layout.stalls]);
+  const lobbyStalls = useMemo(
+    () =>
+      placedStalls
+        .filter(({ zone }) => zone === 'lobby')
+        .map(({ stall }) => stall),
+    [placedStalls],
+  );
 
   const searchResults = useMemo(() => {
     const q = normText(searchQuery);
@@ -313,9 +329,7 @@ export function GalaSeatingSection({
     setIsGuestFormOpen(true);
   };
 
-  const handleGuestBooking = async (
-    seat: GalaLayoutSeat,
-  ): Promise<boolean> => {
+  const handleGuestBooking = async (seat: GalaLayoutSeat): Promise<boolean> => {
     const { photo, ...fields } = guestDraft;
     if (!photo) return false;
     setGuestFormSeatId(seat.id);
@@ -638,27 +652,36 @@ export function GalaSeatingSection({
             >
               <div
                 className='st-floor'
+                style={{ aspectRatio: galaPlanRatio(planFrame) }}
                 role='group'
                 aria-label='Mặt bằng sảnh Cattleya'
               >
-                {GALA_FIXTURES.map((fixture, i) => (
-                  <div
-                    key={i}
-                    className={`st-fx is-${fixture.kind}`}
-                    style={galaPlace(fixture)}
-                    aria-hidden='true'
-                  >
-                    {fixture.label && (
-                      <span>
-                        {fixture.label}
-                        {fixture.note && <small>{fixture.note}</small>}
-                      </span>
-                    )}
-                  </div>
-                ))}
+                {GALA_FIXTURES.map((fixture, i) =>
+                  galaFixtureShown(fixture, planFrame) ? (
+                    <div
+                      key={i}
+                      className={`st-fx is-${fixture.kind}`}
+                      style={galaPlace(fixture, planFrame)}
+                      aria-hidden='true'
+                    >
+                      {fixture.label && (
+                        <span>
+                          {fixture.label}
+                          {fixture.note && <small>{fixture.note}</small>}
+                        </span>
+                      )}
+                    </div>
+                  ) : null,
+                )}
 
                 {placedStalls.map(({ stall, box, zone }) =>
-                  renderStall(stall, galaPlace(box), GALA_STALL_WALL[zone]),
+                  !wholeVenue && zone === 'lobby'
+                    ? null
+                    : renderStall(
+                        stall,
+                        galaPlace(box, planFrame),
+                        GALA_STALL_WALL[zone],
+                      ),
                 )}
 
                 {layout.tables.map((table) => {
@@ -677,7 +700,7 @@ export function GalaSeatingSection({
                     <div
                       key={table.no}
                       className={`st-table${isFull ? ' is-full' : ''}${isMyTable ? ' is-mine' : ''}${dimTable ? ' is-dim' : ''}`}
-                      style={galaPlace(galaTableBox(table.no))}
+                      style={galaPlace(galaTableBox(table.no), planFrame)}
                     >
                       <div className='st-mini'>
                         <button
@@ -725,6 +748,17 @@ export function GalaSeatingSection({
                 })}
               </div>
 
+              {!wholeVenue && lobbyStalls.length > 0 && (
+                <div
+                  className='st-extra-stalls'
+                  role='group'
+                  aria-label='Gian hàng ngoài sảnh đón'
+                >
+                  <span>Ngoài sảnh đón:</span>
+                  {lobbyStalls.map((stall) => renderStall(stall))}
+                </div>
+              )}
+
               {unplacedStalls.length > 0 && (
                 <div
                   className='st-extra-stalls'
@@ -737,10 +771,28 @@ export function GalaSeatingSection({
             </div>
           </div>
 
+          <button
+            type='button'
+            className='st-venue-toggle'
+            aria-expanded={wholeVenue}
+            onClick={() => setWholeVenue((v) => !v)}
+          >
+            {wholeVenue ? (
+              <>
+                Thu gọn về hội trường <ChevronUp aria-hidden='true' />
+              </>
+            ) : (
+              <>
+                Xem toàn bộ mặt bằng: sảnh đón, WC, thang máy{' '}
+                <ChevronDown aria-hidden='true' />
+              </>
+            )}
+          </button>
+
           <p className='st-note'>
-            Sơ đồ đúng mặt bằng sảnh Cattleya. Số ở giữa là số bàn, bàn 01 gần sân
-            khấu nhất. Gian hàng A01–A20, B01–B20 nằm dọc tường và ngoài sảnh đón.
-            Bấm + để phóng to.
+            Sơ đồ đúng mặt bằng sảnh Cattleya. Số ở giữa là số bàn, bàn 01 gần
+            sân khấu nhất. Gian hàng A01–A20, B01–B20 nằm dọc tường và ngoài
+            sảnh đón. Bấm + để phóng to.
           </p>
         </div>
       </div>
@@ -967,9 +1019,7 @@ export function GalaSeatingSection({
                   setGuestFormSeatId(activeSeatEntry.seat.id);
                   setGuestDraft((prev) => ({ ...prev, ...change }));
                 }}
-                onSubmit={() =>
-                  handleGuestBooking(activeSeatEntry.seat)
-                }
+                onSubmit={() => handleGuestBooking(activeSeatEntry.seat)}
               />
             ) : (
               <SignedOutSeatOptions
