@@ -15,11 +15,7 @@ import {
 } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 import { SUPER_ADMIN_ROLE, type AuthUser } from '@/lib/auth';
-import {
-  readSavedApiUrl,
-  useGalaSession,
-  type GalaCredentials,
-} from '@/lib/session';
+import { galaApiUrl, useGalaSession, type GalaCredentials } from '@/lib/session';
 
 /** Người dùng hay copy kèm dấu ngoặc của JSON hoặc chữ "Bearer". */
 function cleanToken(raw: string): string {
@@ -31,15 +27,6 @@ function cleanToken(raw: string): string {
     .trim();
 }
 
-function cleanApiUrl(raw: string): string | null {
-  const value = raw.trim().replace(/\/+$/, '');
-  try {
-    const url = new URL(value);
-    return url.protocol === 'https:' || url.protocol === 'http:' ? value : null;
-  } catch {
-    return null;
-  }
-}
 
 /** Đọc hạn của JWT để Ban tổ chức biết khi nào phải dán token mới. */
 function tokenExpiry(token: string): Date | null {
@@ -65,11 +52,16 @@ async function fetchCurrentUser(credentials: GalaCredentials) {
 function describeError(error: unknown): string {
   if (axios.isAxiosError(error)) {
     const status = error.response?.status;
-    if (status === 401 || status === 403) {
-      return 'Token không hợp lệ hoặc đã hết hạn. Lấy token mới từ trang admin.';
+    if (status === 403) {
+      return 'Tài khoản này không phải Super admin ACTA nên không vào được trang quản lý.';
     }
-    if (status) return `Máy chủ trả lỗi ${status}. Kiểm tra lại địa chỉ API.`;
-    return 'Không kết nối được API. Kiểm tra địa chỉ API và mạng.';
+    if (status === 401) {
+      return 'Token không hợp lệ hoặc đã hết hạn. Lấy token mới từ admin.acta.vn.';
+    }
+    const message = (error.response?.data as { message?: unknown } | undefined)?.message;
+    if (status && typeof message === 'string') return message;
+    if (status) return `Máy chủ trả lỗi ${status}. Vui lòng thử lại.`;
+    return 'Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại.';
   }
   return 'Không kiểm tra được token. Vui lòng thử lại.';
 }
@@ -79,23 +71,14 @@ const fieldClass =
 
 function TokenForm() {
   const { setSession, signOutReason } = useGalaSession();
-  const [apiUrl, setApiUrl] = useState('');
   const [token, setToken] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
 
-  useEffect(() => {
-    setApiUrl(readSavedApiUrl() || process.env.NEXT_PUBLIC_API_URL || '');
-  }, []);
-
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    const url = cleanApiUrl(apiUrl);
+    const url = galaApiUrl();
     const accessToken = cleanToken(token);
-    if (!url) {
-      setError('Địa chỉ API phải bắt đầu bằng https:// hoặc http://');
-      return;
-    }
     if (accessToken.split('.').length !== 3) {
       setError('Token chưa đúng dạng JWT (ba đoạn nối bằng dấu chấm).');
       return;
@@ -128,10 +111,11 @@ function TokenForm() {
         <div className='space-y-1.5'>
           <div className='flex items-center gap-2 text-primary'>
             <KeyRound className='size-5' aria-hidden />
-            <h1 className='text-xl font-semibold'>Soát vé Đại hội ACTA</h1>
+            <h1 className='text-xl font-semibold'>Quản lý Đại hội ACTA</h1>
           </div>
           <p className='text-sm text-muted-foreground'>
-            Dán token admin để dùng trang soát vé, sơ đồ bàn và gian hàng.
+            Dán token Super admin lấy từ admin.acta.vn để quản lý soát vé, sơ
+            đồ bàn và gian hàng.
           </p>
         </div>
 
@@ -143,20 +127,6 @@ function TokenForm() {
             {signOutReason}
           </p>
         )}
-
-        <label className='block space-y-1.5'>
-          <span className='text-sm font-medium'>Địa chỉ API</span>
-          <input
-            className={fieldClass}
-            type='url'
-            inputMode='url'
-            autoComplete='off'
-            placeholder='https://api.example.vn'
-            value={apiUrl}
-            onChange={(e) => setApiUrl(e.target.value)}
-            required
-          />
-        </label>
 
         <label className='block space-y-1.5'>
           <span className='text-sm font-medium'>Token admin (accessToken)</span>
@@ -177,9 +147,9 @@ function TokenForm() {
             Lấy token ở đâu?
           </summary>
           <ol className='mt-2 list-decimal space-y-1 pl-5'>
-            <li>Mở trang admin ACTA đã đăng nhập trên Chrome.</li>
+            <li>Mở admin.acta.vn bằng tài khoản Super admin trên Chrome.</li>
             <li>
-              Vào địa chỉ <code>/api/auth/session</code> của trang admin.
+              Vào địa chỉ <code>admin.acta.vn/api/auth/session</code>.
             </li>
             <li>
               Copy giá trị của <code>accessToken</code> và dán vào ô trên.

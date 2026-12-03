@@ -1,60 +1,64 @@
-# Soát vé Đại hội ACTA
+# Đại hội ACTA 2026
 
-Trang dành cho Ban tổ chức Đại hội ACTA: soát vé theo số điện thoại trên thiệp, tìm khách, sơ đồ bàn và gian hàng. Super admin còn được đổi chỗ, xóa chỗ, đổi gian và lấy chỗ ngồi từ web Đại hội.
+Web Đại hội tách khỏi hệ thống ACTA, gồm hai phần:
 
-Đây là bản tách riêng của trang `/gala-check-in` trong acta-admin. App chỉ là giao diện tĩnh, gọi thẳng API admin của server ACTA bằng token dán vào. Server tự kiểm quyền ở mọi lần gọi.
+- **Trang khách** (`/`): thư mời, sơ đồ 40 bàn và 40 gian hàng. Khách ngoài ACTA giữ chỗ bằng họ tên, số điện thoại và ảnh. Hội viên đăng nhập tài khoản ACTA rồi giữ chỗ một chạm. Doanh nghiệp đăng ký gian hàng. Mỗi khách có thiệp riêng ở `/thiep/<mã>`.
+- **Trang quản lý** (`/admin`): soát vé, tìm khách, sơ đồ bàn và gian hàng. Chỉ Super admin ACTA vào được.
 
-## Đăng nhập bằng token
+Tất cả chạy trên một Cloudflare Worker:
 
-1. Mở trang admin ACTA đã đăng nhập trên Chrome.
-2. Vào `<địa chỉ admin>/api/auth/session`, rồi copy giá trị `accessToken`.
-3. Trên app, điền địa chỉ API của server ACTA và dán token, rồi bấm **Vào trang soát vé**.
+- `out/`: trang tĩnh do Next xuất ra.
+- `worker/`: API `/api/*`.
+- Dữ liệu nằm trong schema `gala` của Supabase (project `letter`, dùng chung với app tạo thiệp nhưng tách schema).
 
-App chấp nhận cả khi dán nguyên dòng `"accessToken":"…",` hoặc có chữ `Bearer` ở đầu.
+## Đăng nhập
 
-Token và địa chỉ API chỉ lưu trong `localStorage` của máy đang dùng, không nằm trong mã nguồn hay bản build. Dùng xong thì bấm **Xóa token**.
+Web không có tài khoản riêng. Mọi token đều do `api.acta.vn` kiểm (`GET /auth/current-user`), rồi hồ sơ được chép vào bảng `gala.gala_acta_users`.
 
-Khi server trả `401` (token hết hạn hoặc tài khoản bị khóa), app tự xóa token và quay về ô dán.
+- **Hội viên:** trang `/dang-nhap` gọi `POST https://api.acta.vn/auth/login`. Token chỉ lưu trên máy (`localStorage`).
+- **Super admin:**
+  1. Mở `admin.acta.vn` bằng tài khoản Super admin.
+  2. Vào `admin.acta.vn/api/auth/session` và copy giá trị `accessToken`.
+  3. Dán vào `/admin`.
 
-> Token admin có hạn dài và mang toàn bộ quyền của tài khoản. Không gửi token qua chat công khai và không đưa vào biến môi trường `NEXT_PUBLIC_*`.
+  Worker chỉ cho qua khi `role === 'admin'`.
+- **Tìm hội viên để gán chỗ:** Worker gọi `GET /users?searchTerm=` của ACTA bằng token của Super admin.
 
-## Chạy thử
+## Dữ liệu
+
+- `supabase/*.sql`: tạo schema `gala`. Chạy lại không đổi gì. Đã áp lên Supabase.
+- `prisma/schema.prisma`: mô hình cho Worker (Prisma 6, `@prisma/adapter-pg`).
+- **Ảnh khách và ảnh gian hàng** tải lên web này nằm trong bảng `gala_photos` và được phục vụ ở `/api/photos/<id>`. Ảnh lấy từ web cũ vẫn trỏ về `daihoi.apps.actapilot.com`.
+- **Nạp dữ liệu ban đầu:** Super admin vào `/admin` → Sơ đồ bàn → "Lấy chỗ ngồi từ web Đại hội", xem trước rồi áp dụng.
+
+## Mã nguồn
+
+- `app/`, `components/khach/`, `lib/khach/`, `hooks/khach/`, `styles/`: trang khách, chép từ acta-social `/dai-hoi-5-12`.
+- `app/admin/`, `components/sites/admin/gala-check-in/`, `hooks/queries/admin/gala-check-in/`: trang quản lý, chép từ acta-admin `/gala-check-in`.
+- `worker/gala/`: module `gala-event` của acta-main-server, chép gần như nguyên bản. Phần khác bản gốc:
+  - `worker/shims/nest-common.ts` thay NestJS: `Injectable`, `Logger` và các lỗi HTTP, cùng dạng thân lỗi.
+  - Bảng `users` của ACTA được thay bằng `ActaUser` (`gala_acta_users`).
+  - Kho ảnh R2 được thay bằng `gala_photos`.
+  - Bỏ Turnstile. Thay bằng giới hạn số lần gửi theo IP.
+- `worker/index.ts`: định tuyến giống controller cũ, kiểm dữ liệu bằng class-validator như ValidationPipe của server.
+
+## Chạy ở máy
 
 ```bash
 npm install
-npm run dev        # http://localhost:3005
-npm run typecheck
-npm run build      # xuất trang tĩnh vào out/
+npm run build                 # prisma generate + next build → out/
+# .dev.vars (không commit):
+#   DATABASE_URL="postgresql://…"      Postgres có schema gala (chạy supabase/*.sql)
+#   ACTA_API_URL="https://api.acta.vn" (hoặc máy chủ ACTA giả để thử)
+npx wrangler dev              # trang + API ở http://localhost:8787
+npm run typecheck             # Next và Worker
 ```
 
-## Deploy lên Cloudflare Workers
+## Deploy
 
-`wrangler.jsonc` phục vụ thư mục `out/` dưới dạng static assets, không cần Node trên máy chủ.
+```bash
+npx wrangler secret put DATABASE_URL   # một lần: chuỗi kết nối Supabase
+npm run deploy                          # build rồi wrangler deploy
+```
 
-Nếu nối repo GitHub trong Cloudflare (Workers & Pages → Create → Import a repository):
-
-- Build command: `npm run build`
-- Deploy command: `npx wrangler deploy`
-
-Hoặc deploy từ máy đã `wrangler login`: `npm run deploy`.
-
-Server ACTA phải cho domain của app gọi tới (CORS). Hiện server để `origin: true` nên không cần sửa gì.
-
-## Giữ đồng bộ với acta-admin
-
-Các file dưới đây chép nguyên từ acta-admin (nhánh `feat/gala`). Sửa ở admin thì chép lại sang đây.
-
-- `components/sites/admin/gala-check-in/*`
-- `hooks/queries/admin/gala-check-in/*`
-- `types/admin/gala-check-in.type.ts`
-- `app/api/admin/gala-event-api.ts`
-- `app/api/APIRouters/admin-gala-event.router.ts`
-- `components/ui/{dialog,alert-dialog,switch,button}.tsx`
-- `hooks/use-mobile.ts`, `hooks/use-debounced-search.ts`
-
-Có hai chỗ khác bản admin:
-
-- `gala-check-in-queries.ts` lấy `useSession` từ `@/lib/session` thay cho `next-auth/react`.
-- `components/gala/gala-check-in-page.tsx` dính thanh tab ở `top-0`, vì app không có thanh tiêu đề admin.
-
-Phần riêng của app: `lib/session.tsx` (phiên từ token), `app/api/index.ts` (gọi API kèm `Bearer`), `components/gala/gala-token-gate.tsx` (ô dán token, thanh phiên, nút Xóa token) và `contexts/permission-context.tsx` (Super admin là `role === 'admin'`).
+Lấy `DATABASE_URL` ở Supabase: project `letter` → Connect → **Session pooler** (URI, cổng 5432), rồi thay `[YOUR-PASSWORD]` bằng mật khẩu database. Không commit chuỗi này.

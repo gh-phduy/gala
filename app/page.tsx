@@ -1,14 +1,16 @@
-'use client';
+import { Suspense } from 'react';
+import { GalaLetterExperience } from '@/components/khach/gala-letter-experience';
+import { GalaLoadingScreen } from '@/components/khach/gala-ornaments';
+import { GalaShell, galaMetadata } from '@/components/khach/gala-shell';
 
-import GalaCheckInPage from '@/components/gala/gala-check-in-page';
-import { GalaTokenGate } from '@/components/gala/gala-token-gate';
+export const metadata = galaMetadata;
 
-export default function HomePage() {
+export default function DaiHoiPage() {
   return (
-    <GalaTokenGate>
-      <div className='px-3 pt-3 sm:px-0 sm:pt-0'>
-        <GalaCheckInPage />
-      </div>
-    </GalaTokenGate>
+    <GalaShell>
+      <Suspense fallback={<GalaLoadingScreen message='Đang mở thư mời…' />}>
+        <GalaLetterExperience />
+      </Suspense>
+    </GalaShell>
   );
 }

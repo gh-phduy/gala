@@ -1,0 +1,189 @@
+// Dữ liệu Đại hội trong schema `gala` của Supabase. Mô hình chép từ acta-main-server
+// (prisma/schema/gala-event.prisma); SQL tạo bảng ở supabase/0001_gala_schema.sql.
+generator client {
+  provider   = "prisma-client"
+  output     = "../worker/generated/prisma"
+  runtime    = "cloudflare"
+  engineType = "client"
+  moduleFormat = "esm"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+  schemas  = ["gala"]
+}
+
+/// Sự kiện Gala (mặc định: slug = "dai-hoi-5-12")
+model GalaEvent {
+  id           String   @id @default(cuid())
+  slug         String   @unique @db.VarChar(80)
+  title        String   @db.VarChar(200)
+  community    String   @db.VarChar(200)
+  theme        String   @db.VarChar(200)
+  startsAt     DateTime
+  endsAt       DateTime
+  venue        String   @db.VarChar(200)
+  venueShort   String   @db.VarChar(120)
+  address      String   @db.VarChar(300)
+  isActive     Boolean  @default(true)
+  popupEnabled Boolean  @default(true)
+  popupConfig  Json?
+  /// Tắt thì khách chọn ghế xong chỉ được báo đã giữ chỗ, không mở thư mời.
+  /// Vé vẫn được cấp để soát vé bằng SĐT; bật lại là thư hiện ngay.
+  invitationEnabled Boolean @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  seats       GalaEventSeat[]
+  stalls      GalaEventStall[]
+  invitations GalaInvitation[]
+
+  @@index([isActive, popupEnabled])
+  @@map("gala_events")
+  @@schema("gala")
+}
+
+/// 300 ghế ngồi (30 bàn × 10 ghế). ID dạng "T01-S01" .. "T30-S10".
+/// Chốt cứng 1 user ACTA chỉ giữ tối đa 1 ghế active qua partial unique index
+/// `gala_event_seats_event_user_key` trong migration SQL.
+model GalaEventSeat {
+  id             String    @id @db.VarChar(32)
+  eventId        String
+  tableNo        Int
+  seatNo         Int
+  registered     Boolean   @default(false)
+  userId         String?
+  name           String    @default("") @db.VarChar(120)
+  company        String    @default("") @db.VarChar(160)
+  jobTitle       String    @default("") @db.VarChar(80)
+  companyDesc    String    @default("") @db.VarChar(500)
+  phone          String    @default("") @db.VarChar(30)
+  email          String    @default("") @db.VarChar(160)
+  actaCode       String    @default("") @db.VarChar(30)
+  province       String    @default("") @db.VarChar(80)
+  photoKey        String    @default("") @db.VarChar(500)
+  invitationSlug  String?   @db.VarChar(160)
+  registeredAt    DateTime?
+  checkedInAt     DateTime?
+  checkedInById   String?
+  checkedInByName String?   @db.VarChar(120)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  event      GalaEvent       @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  invitation GalaInvitation?
+
+  @@unique([eventId, tableNo, seatNo])
+  @@index([eventId, registered])
+  @@index([eventId, actaCode])
+  @@index([eventId, userId])
+  @@index([eventId, checkedInAt])
+  @@map("gala_event_seats")
+  @@schema("gala")
+}
+
+/// Thiệp mời cá nhân hóa được cấp ngay khi user xác nhận chỗ ngồi (1 chạm).
+model GalaInvitation {
+  id         String    @id @default(cuid())
+  eventId    String
+  userId     String?
+  seatId     String?   @unique @db.VarChar(32)
+  code       String    @default("") @db.VarChar(30)
+  fullName   String    @db.VarChar(120)
+  slug       String    @db.VarChar(160)
+  ticketCode String    @unique @db.VarChar(40)
+  qrToken    String    @unique @db.VarChar(80)
+  rsvpStatus      String    @default("attending") @db.VarChar(20)
+  openedAt        DateTime?
+  openCount       Int       @default(0)
+  checkedInAt     DateTime?
+  checkedInById   String?
+  checkedInByName String?   @db.VarChar(120)
+  createdBy       String    @default("self_booking") @db.VarChar(40)
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  event GalaEvent      @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  seat  GalaEventSeat? @relation(fields: [seatId], references: [id], onDelete: SetNull)
+
+  @@unique([eventId, slug])
+  @@index([eventId, userId])
+  @@index([eventId, code])
+  @@map("gala_invitations")
+  @@schema("gala")
+}
+
+/// 40 gian hàng doanh nghiệp hai cánh (A01–A20 trái, B01–B20 phải).
+model GalaEventStall {
+  id           String    @id @db.VarChar(32)
+  eventId      String
+  code         String    @db.VarChar(20)
+  side         String    @db.VarChar(10)
+  position     Int
+  registered   Boolean   @default(false)
+  userId       String?
+  company      String    @default("") @db.VarChar(160)
+  contactName  String    @default("") @db.VarChar(120)
+  phone        String    @default("") @db.VarChar(30)
+  email        String    @default("") @db.VarChar(160)
+  website      String    @default("") @db.VarChar(200)
+  description  String    @default("") @db.VarChar(500)
+  registeredAt DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  event  GalaEvent            @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  images GalaEventStallImage[]
+
+  @@unique([eventId, code])
+  @@unique([eventId, side, position])
+  @@index([eventId, registered])
+  @@map("gala_event_stalls")
+  @@schema("gala")
+}
+
+/// Ảnh sản phẩm của gian hàng.
+model GalaEventStallImage {
+  id        String   @id @default(cuid())
+  stallId   String   @db.VarChar(32)
+  key       String   @db.VarChar(500)
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+
+  stall GalaEventStall @relation(fields: [stallId], references: [id], onDelete: Cascade)
+
+  @@index([stallId, sortOrder])
+  @@map("gala_event_stall_images")
+  @@schema("gala")
+}
+
+/// Hồ sơ ACTA của người đã đăng nhập trên web (hội viên, Super admin), lấy từ api.acta.vn.
+model ActaUser {
+  id          String   @id
+  referenceId String   @default("") @db.VarChar(40)
+  fullName    String   @default("") @db.VarChar(160)
+  gender      String?  @db.VarChar(20)
+  phoneNumber String?  @db.VarChar(30)
+  email       String?  @db.VarChar(160)
+  avatarUrl   String?  @db.VarChar(500)
+  province    String?  @db.VarChar(80)
+  company     String?  @db.VarChar(160)
+  role        String?  @db.VarChar(40)
+  updatedAt   DateTime @default(now()) @updatedAt
+
+  @@map("gala_acta_users")
+  @@schema("gala")
+}
+
+/// Ảnh khách và ảnh gian hàng tải lên web này.
+model GalaPhoto {
+  id          String   @id
+  contentType String   @db.VarChar(60)
+  data        Bytes
+  size        Int
+  createdAt   DateTime @default(now())
+
+  @@map("gala_photos")
+  @@schema("gala")
+}

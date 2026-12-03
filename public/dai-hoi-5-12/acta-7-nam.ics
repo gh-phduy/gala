@@ -1,0 +1,14 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Acta//Anniversary Invitation//VI
+CALSCALE:GREGORIAN
+BEGIN:VEVENT
+UID:acta-7-nam-20261205@acta.local
+DTSTAMP:20261129T140000Z
+DTSTART:20261205T080000Z
+DTEND:20261205T140000Z
+SUMMARY:Đại tiệc 7 năm – Đại hội ACTA 2026
+LOCATION:Luxury Palace\, 171 Đ. Nguyễn Thái Sơn\, Hạnh Thông\, TP. Hồ Chí Minh
+DESCRIPTION:Hành trình 7 năm kiến tạo và lan tỏa giá trị hạnh phúc\nHội tụ – Tôn vinh – Vươn tầm
+END:VEVENT
+END:VCALENDAR

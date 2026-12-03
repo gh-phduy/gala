@@ -1,0 +1,206 @@
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  InternalServerErrorException,
+  Logger,
+  NotFoundException,
+} from '../../shims/nest-common';
+import { Prisma } from '../../generated/prisma/client';
+import { randomUUID } from 'crypto';
+import { PrismaService } from '../../common/services/prisma.service';
+import type { ArchiveUploadResult } from '../../logs-retention/archive-storage.adapter';
+import { UploadthingStorageAdapter } from '../../logs-retention/uploadthing-storage.adapter';
+import { sanitizeJpeg } from '../../thien-su/thien-su-attachment.helper';
+import {
+  GALA_STALL_ERROR_CODES,
+  GALA_STALL_IMAGE_MIN_EDGE,
+  GALA_STALL_MAX_IMAGES,
+} from '../constants/gala-event.constants';
+import { RegisterGalaStallDto } from '../dto/gala-event.dto';
+import { GalaEventService } from './gala-event.service';
+
+type GalaDb = Pick<Prisma.TransactionClient, 'galaEventStall'>;
+
+/**
+ * Doanh nghiệp tự đăng ký gian trống trên web Đại hội, như biểu mẫu của web
+ * Đại hội cũ: thông tin liên hệ và 1–8 ảnh sản phẩm. Không cần tài khoản; có
+ * đăng nhập thì gắn gian với tài khoản. Mỗi SĐT (và mỗi tài khoản) giữ một gian.
+ */
+@Injectable()
+export class GalaStallRegistrationService {
+  private readonly logger = new Logger(GalaStallRegistrationService.name);
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly galaEventService: GalaEventService,
+    private readonly storage: UploadthingStorageAdapter,
+  ) {}
+
+  async registerStall(
+    slug: string,
+    dto: RegisterGalaStallDto,
+    files: Express.Multer.File[],
+    userId?: string,
+  ): Promise<{ stallId: string; code: string }> {
+    const images = this.readImages(files);
+    const event = await this.galaEventService.findEventOrThrow(slug);
+    const stallId = dto.stallId.trim().toUpperCase();
+    const owner = { phone: dto.phoneNumber, userId: userId ?? null };
+
+    // Kiểm tra trước khi tải ảnh: yêu cầu bị từ chối không tốn chỗ trong kho ảnh.
+    await this.assertRegistrable(this.prisma, event.id, stallId, owner);
+    const uploaded = await this.uploadImages(images);
+
+    let code: string;
+    try {
+      code = await this.prisma.$transaction(async (tx) => {
+        // Xếp hàng theo SĐT: một số gửi cho hai gian cùng lúc thì chỉ giữ một.
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`gala-stall:${event.id}:${owner.phone}`}))`;
+        const stall = await this.assertRegistrable(
+          tx,
+          event.id,
+          stallId,
+          owner,
+        );
+
+        // Ghi có điều kiện: hai doanh nghiệp chọn cùng gian thì chỉ một bên giữ được.
+        const claimed = await tx.galaEventStall.updateMany({
+          where: { id: stallId, eventId: event.id, registered: false },
+          data: {
+            registered: true,
+            userId: owner.userId,
+            company: dto.company,
+            contactName: dto.contactName ?? '',
+            phone: owner.phone,
+            email: dto.email ?? '',
+            website: dto.website ?? '',
+            description: dto.description ?? '',
+            registeredAt: new Date(),
+          },
+        });
+        if (claimed.count === 0) throw this.stallTaken();
+
+        await tx.galaEventStallImage.deleteMany({ where: { stallId } });
+        await tx.galaEventStallImage.createMany({
+          data: uploaded.map(({ fileUrl }, sortOrder) => ({
+            stallId,
+            key: fileUrl,
+            sortOrder,
+          })),
+        });
+        return stall.code;
+      });
+    } catch (error: unknown) {
+      await this.discardImages(uploaded);
+      throw error;
+    }
+
+    this.logger.log(
+      `Gian ${code} (${slug}) được đăng ký${owner.userId ? ` bởi tài khoản ${owner.userId}` : ''}`,
+    );
+    return { stallId, code };
+  }
+
+  /** Ném lỗi nếu không đăng ký được; trả về gian nếu được. */
+  private async assertRegistrable(
+    db: GalaDb,
+    eventId: string,
+    stallId: string,
+    owner: { phone: string; userId: string | null },
+  ) {
+    const stall = await db.galaEventStall.findFirst({
+      where: { id: stallId, eventId },
+      select: { id: true, code: true, registered: true },
+    });
+    if (!stall) throw new NotFoundException('Không tìm thấy gian hàng này.');
+    if (stall.registered) throw this.stallTaken();
+
+    const held = await db.galaEventStall.findFirst({
+      where: {
+        eventId,
+        registered: true,
+        OR: [
+          { phone: owner.phone },
+          ...(owner.userId ? [{ userId: owner.userId }] : []),
+        ],
+      },
+      select: { code: true },
+    });
+    if (held) {
+      throw new ConflictException({
+        message: `Số điện thoại hoặc tài khoản này đã đăng ký gian ${held.code}. Mỗi doanh nghiệp đăng ký một gian; cần đổi gian, vui lòng nhắn Ban tổ chức.`,
+        code: GALA_STALL_ERROR_CODES.ALREADY_HAS_STALL,
+      });
+    }
+    return stall;
+  }
+
+  private stallTaken(): ConflictException {
+    return new ConflictException({
+      message:
+        'Gian này vừa có doanh nghiệp khác đăng ký. Vui lòng chọn gian còn trống.',
+      code: GALA_STALL_ERROR_CODES.STALL_TAKEN,
+    });
+  }
+
+  private readImages(files: Express.Multer.File[]): Buffer[] {
+    if (files.length === 0) {
+      throw new BadRequestException('Vui lòng thêm ít nhất 1 ảnh sản phẩm.');
+    }
+    if (files.length > GALA_STALL_MAX_IMAGES) {
+      throw new BadRequestException(
+        `Tối đa ${GALA_STALL_MAX_IMAGES} ảnh sản phẩm.`,
+      );
+    }
+    return files.map((file, idx) => {
+      const result = sanitizeJpeg(file.buffer);
+      if ('reject' in result) {
+        throw new BadRequestException(
+          `Chưa đọc được ảnh thứ ${idx + 1}. Vui lòng chọn ảnh khác.`,
+        );
+      }
+      if (Math.min(result.width, result.height) < GALA_STALL_IMAGE_MIN_EDGE) {
+        throw new BadRequestException(
+          `Ảnh thứ ${idx + 1} hơi nhỏ. Vui lòng chọn ảnh rõ hơn.`,
+        );
+      }
+      return Buffer.from(result.jpeg);
+    });
+  }
+
+  private async uploadImages(images: Buffer[]): Promise<ArchiveUploadResult[]> {
+    const results = await Promise.allSettled(
+      images.map((image) =>
+        this.storage.upload(
+          image,
+          `gala-gian-hang-${randomUUID()}.jpg`,
+          'image/jpeg',
+        ),
+      ),
+    );
+    const uploaded = results.flatMap((r) =>
+      r.status === 'fulfilled' ? [r.value] : [],
+    );
+    const failed = results.find((r) => r.status === 'rejected');
+    if (failed) {
+      await this.discardImages(uploaded);
+      this.logger.error(`Tải ảnh gian hàng thất bại: ${String(failed.reason)}`);
+      throw new InternalServerErrorException('Chưa lưu được ảnh sản phẩm.');
+    }
+    return uploaded;
+  }
+
+  /** Dọn ảnh đã tải khi không đăng ký được. Không bao giờ ném lỗi. */
+  private async discardImages(uploaded: ArchiveUploadResult[]): Promise<void> {
+    for (const { fileKey } of uploaded) {
+      try {
+        await this.storage.delete(fileKey);
+      } catch (error: unknown) {
+        this.logger.warn(
+          `Chưa dọn được ảnh gian hàng ${fileKey}: ${error instanceof Error ? error.message : String(error)}`,
+        );
+      }
+    }
+  }
+}

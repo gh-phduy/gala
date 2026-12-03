@@ -1,0 +1,437 @@
+import { PrismaPg } from '@prisma/adapter-pg';
+import { PrismaClient } from './generated/prisma/client';
+import { ActaApi, readBearer, type ActaProfile } from './acta/acta-api';
+import { GALA_PHOTO_PATH, UploadthingStorageAdapter } from './logs-retention/uploadthing-storage.adapter';
+import { HttpException } from './shims/nest-common';
+import { validateDto } from './gala/validate';
+import {
+  GALA_GUEST_PHOTO_MAX_BYTES,
+  GALA_STALL_IMAGE_MAX_BYTES,
+  GALA_STALL_MAX_IMAGES,
+} from './gala/constants/gala-event.constants';
+import {
+  BookGalaGuestSeatDto,
+  ConfirmGalaSeatDto,
+  RegisterGalaStallDto,
+} from './gala/dto/gala-event.dto';
+import {
+  AdminGalaGuestsQueryDto,
+  ConfirmGalaCheckInDto,
+  LookupGalaPhoneDto,
+  UndoGalaCheckInDto,
+} from './gala/dto/admin-gala-check-in.dto';
+import {
+  AssignGalaMemberDto,
+  ChangeGalaSeatDto,
+  ReleaseGalaSeatDto,
+  SearchGalaMembersDto,
+} from './gala/dto/admin-gala-seat.dto';
+import { SetGalaInvitationEnabledDto } from './gala/dto/admin-gala-event.dto';
+import { ApplyGalaSeatSyncDto } from './gala/dto/admin-gala-seat-sync.dto';
+import { ChangeGalaStallDto, ReleaseGalaStallDto } from './gala/dto/admin-gala-stall.dto';
+import { GalaEventService } from './gala/services/gala-event.service';
+import { GalaCheckInService } from './gala/services/gala-check-in.service';
+import { GalaGuestBookingService } from './gala/services/gala-guest-booking.service';
+import { GalaSeatAdminService } from './gala/services/gala-seat-admin.service';
+import { GalaSeatSyncService } from './gala/services/gala-seat-sync.service';
+import { GalaStallAdminService } from './gala/services/gala-stall-admin.service';
+import { GalaStallRegistrationService } from './gala/services/gala-stall-registration.service';
+
+export interface Env {
+  ASSETS: Fetcher;
+  /** Chuỗi kết nối Postgres của Supabase (secret, đặt bằng `wrangler secret put`). */
+  DATABASE_URL: string;
+  /** Mặc định https://api.acta.vn */
+  ACTA_API_URL?: string;
+}
+
+/** Mọi service của một request, dựng tay thay cho DI của NestJS. */
+function buildServices(prisma: PrismaClient, env: Env) {
+  const galaEvent = new GalaEventService(prisma);
+  const checkIn = new GalaCheckInService(prisma, galaEvent);
+  const storage = new UploadthingStorageAdapter(prisma);
+  return {
+    acta: new ActaApi((env.ACTA_API_URL || 'https://api.acta.vn').replace(/\/+$/, ''), prisma),
+    galaEvent,
+    checkIn,
+    guestBooking: new GalaGuestBookingService(prisma, galaEvent, storage),
+    stallRegistration: new GalaStallRegistrationService(prisma, galaEvent, storage),
+    seatAdmin: new GalaSeatAdminService(prisma, galaEvent, checkIn),
+    seatSync: new GalaSeatSyncService(prisma, galaEvent),
+    stallAdmin: new GalaStallAdminService(prisma, galaEvent),
+  };
+}
+type Services = ReturnType<typeof buildServices>;
+
+interface Ctx {
+  request: Request;
+  url: URL;
+  params: Record<string, string>;
+  services: Services;
+  prisma: PrismaClient;
+}
+
+type Handler = (ctx: Ctx) => Promise<unknown>;
+
+const NO_STORE = { 'Cache-Control': 'no-store' };
+
+function json(data: unknown, status = 200, headers: HeadersInit = {}): Response {
+  return new Response(JSON.stringify(data ?? null), {
+    status,
+    headers: { 'Content-Type': 'application/json; charset=utf-8', ...NO_STORE, ...headers },
+  });
+}
+
+async function readJson(request: Request): Promise<unknown> {
+  const text = await request.text();
+  if (!text.trim()) return {};
+  try {
+    return JSON.parse(text);
+  } catch {
+    throw new HttpException('Dữ liệu gửi lên không đúng định dạng.', 400);
+  }
+}
+
+/** Dựng tệp kiểu multer từ FormData; quá cỡ thì 413 như multer. */
+async function readFiles(
+  form: FormData,
+  field: string,
+  maxBytes: number,
+  maxFiles: number,
+): Promise<Express.Multer.File[]> {
+  const entries = form.getAll(field).filter((v): v is File => typeof v !== 'string');
+  if (entries.length > maxFiles) {
+    throw new HttpException('Too many files', 413);
+  }
+  const files: Express.Multer.File[] = [];
+  for (const file of entries) {
+    if (file.size > maxBytes) throw new HttpException('File too large', 413);
+    files.push({
+      fieldname: field,
+      originalname: file.name,
+      mimetype: file.type,
+      size: file.size,
+      buffer: Buffer.from(await file.arrayBuffer()),
+    });
+  }
+  return files;
+}
+
+function formFields(form: FormData): Record<string, string> {
+  const fields: Record<string, string> = {};
+  for (const [key, value] of form.entries()) {
+    if (typeof value === 'string') fields[key] = value;
+  }
+  return fields;
+}
+
+async function readForm(request: Request): Promise<FormData> {
+  try {
+    return await request.formData();
+  } catch {
+    throw new HttpException('Biểu mẫu gửi lên không đọc được. Vui lòng thử lại.', 400);
+  }
+}
+
+// Mức sàn chống gửi dồn theo địa chỉ mạng (thay ThrottlerGuard của server).
+const hits = new Map<string, number[]>();
+function throttle(request: Request, bucket: string, limit: number, windowMs: number) {
+  const ip = request.headers.get('cf-connecting-ip') ?? 'chung';
+  const key = `${bucket}:${ip}`;
+  const now = Date.now();
+  const recent = (hits.get(key) ?? []).filter((t) => now - t < windowMs);
+  if (recent.length >= limit) {
+    throw new HttpException(
+      'Quý vị gửi hơi nhiều lần. Vui lòng chờ ít phút rồi thử lại.',
+      429,
+    );
+  }
+  recent.push(now);
+  hits.set(key, recent);
+  if (hits.size > 5000) hits.delete(hits.keys().next().value as string);
+}
+
+async function optionalMember(ctx: Ctx): Promise<ActaProfile | undefined> {
+  const token = readBearer(ctx.request);
+  return token ? ctx.services.acta.verify(token) : undefined;
+}
+
+async function requireMember(ctx: Ctx): Promise<ActaProfile> {
+  const token = readBearer(ctx.request);
+  if (!token) throw new HttpException('Vui lòng đăng nhập tài khoản ACTA.', 401);
+  return ctx.services.acta.verify(token);
+}
+
+async function requireSuperAdmin(ctx: Ctx): Promise<{ admin: ActaProfile; token: string }> {
+  const token = readBearer(ctx.request);
+  if (!token) throw new HttpException('Vui lòng dán token Super admin.', 401);
+  return { admin: await ctx.services.acta.verifySuperAdmin(token), token };
+}
+
+const PUBLIC = '/api/gala-events';
+const ADMIN = '/api/admin/gala-events';
+
+const routes: Array<[string, string, Handler]> = [
+  // Trang /admin kiểm token: chỉ Super admin qua được.
+  ['GET', '/api/auth/current-user', async (ctx) => {
+    const { admin } = await requireSuperAdmin(ctx);
+    return { id: admin.id, referenceId: admin.referenceId, fullName: admin.fullName, role: admin.role };
+  }],
+
+  ['GET', `${PUBLIC}/active-popup`, async (ctx) => {
+    const user = await optionalMember(ctx);
+    return ctx.services.galaEvent.getActivePopup(user?.id);
+  }],
+  ['GET', `${PUBLIC}/:slug/layout`, async (ctx) => {
+    const user = await optionalMember(ctx);
+    return ctx.services.galaEvent.getLayout(ctx.params.slug, user?.id);
+  }],
+  ['GET', `${PUBLIC}/:slug/my-invitation`, async (ctx) => {
+    const user = await requireMember(ctx);
+    return ctx.services.galaEvent.getMyInvitation(ctx.params.slug, user.id);
+  }],
+  ['POST', `${PUBLIC}/:slug/confirm-seat`, async (ctx) => {
+    const user = await requireMember(ctx);
+    const dto = await validateDto(ConfirmGalaSeatDto, await readJson(ctx.request));
+    return ctx.services.galaEvent.confirmSeat(ctx.params.slug, user.id, dto);
+  }],
+  ['POST', `${PUBLIC}/:slug/guest-bookings`, async (ctx) => {
+    throttle(ctx.request, 'gala-guest', 30, 10 * 60_000);
+    const form = await readForm(ctx.request);
+    const [photo] = await readFiles(form, 'photo', GALA_GUEST_PHOTO_MAX_BYTES, 1);
+    const dto = await validateDto(BookGalaGuestSeatDto, formFields(form));
+    return ctx.services.guestBooking.bookSeat(ctx.params.slug, dto, photo);
+  }],
+  ['GET', `${PUBLIC}/:slug/invitations/:invitationSlug`, async (ctx) =>
+    ctx.services.galaEvent.getPublicInvitation(ctx.params.slug, ctx.params.invitationSlug)],
+  ['POST', `${PUBLIC}/:slug/invitations/:invitationSlug/open`, async (ctx) =>
+    ctx.services.galaEvent.recordInvitationOpen(ctx.params.slug, ctx.params.invitationSlug)],
+  ['POST', `${PUBLIC}/:slug/stalls/register`, async (ctx) => {
+    throttle(ctx.request, 'gala-stall', 20, 10 * 60_000);
+    const user = await optionalMember(ctx);
+    const form = await readForm(ctx.request);
+    const images = await readFiles(form, 'images', GALA_STALL_IMAGE_MAX_BYTES, GALA_STALL_MAX_IMAGES);
+    const dto = await validateDto(RegisterGalaStallDto, formFields(form));
+    return ctx.services.stallRegistration.registerStall(ctx.params.slug, dto, images, user?.id);
+  }],
+
+  ['POST', `${ADMIN}/:slug/lookup-phone`, async (ctx) => {
+    await requireSuperAdmin(ctx);
+    const dto = await validateDto(LookupGalaPhoneDto, await readJson(ctx.request));
+    return ctx.services.checkIn.lookupAdminGuestsByPhone(ctx.params.slug, dto);
+  }],
+  ['POST', `${ADMIN}/:slug/confirm-check-in`, async (ctx) => {
+    const { admin } = await requireSuperAdmin(ctx);
+    const dto = await validateDto(ConfirmGalaCheckInDto, await readJson(ctx.request));
+    return ctx.services.checkIn.confirmAdminCheckIn(ctx.params.slug, admin.id, dto);
+  }],
+  ['POST', `${ADMIN}/:slug/undo-check-in`, async (ctx) => {
+    const { admin } = await requireSuperAdmin(ctx);
+    const dto = await validateDto(UndoGalaCheckInDto, await readJson(ctx.request));
+    return ctx.services.checkIn.undoAdminCheckIn(ctx.params.slug, admin.id, dto);
+  }],
+  ['POST', `${ADMIN}/:slug/change-seat`, async (ctx) => {
+    const { admin } = await requireSuperAdmin(ctx);
+    const dto = await validateDto(ChangeGalaSeatDto, await readJson(ctx.request));
+    return ctx.services.seatAdmin.changeSeat(ctx.params.slug, admin.id, dto);
+  }],
+  ['POST', `${ADMIN}/:slug/release-seat`, async (ctx) => {
+    const { admin } = await requireSuperAdmin(ctx);
+    const dto = await validateDto(ReleaseGalaSeatDto, await readJson(ctx.request));
+    return ctx.services.seatAdmin.releaseSeat(ctx.params.slug, admin.id, dto);
+  }],
+  ['POST', `${ADMIN}/:slug/invitation-enabled`, async (ctx) => {
+    const { admin } = await requireSuperAdmin(ctx);
+    const dto = await validateDto(SetGalaInvitationEnabledDto, await readJson(ctx.request));
+    return ctx.services.galaEvent.setInvitationEnabled(ctx.params.slug, admin.id, dto.enabled);
+  }],
+  ['POST', `${ADMIN}/:slug/member-search`, async (ctx) => {
+    const { token } = await requireSuperAdmin(ctx);
+    const dto = await validateDto(SearchGalaMembersDto, await readJson(ctx.request));
+    // Kéo thành viên khớp từ api.acta.vn về bản sao trước, rồi tìm như server cũ.
+    await ctx.services.acta.syncMembers(token, dto.query);
+    return ctx.services.seatAdmin.searchMembers(ctx.params.slug, dto);
+  }],
+  ['POST', `${ADMIN}/:slug/assign-member`, async (ctx) => {
+    const { admin } = await requireSuperAdmin(ctx);
+    const dto = await validateDto(AssignGalaMemberDto, await readJson(ctx.request));
+    return ctx.services.seatAdmin.assignMember(ctx.params.slug, admin.id, dto);
+  }],
+  ['POST', `${ADMIN}/:slug/seat-sync/preview`, async (ctx) => {
+    await requireSuperAdmin(ctx);
+    return ctx.services.seatSync.preview(ctx.params.slug);
+  }],
+  ['POST', `${ADMIN}/:slug/seat-sync/apply`, async (ctx) => {
+    const { admin } = await requireSuperAdmin(ctx);
+    const dto = await validateDto(ApplyGalaSeatSyncDto, await readJson(ctx.request));
+    return ctx.services.seatSync.apply(ctx.params.slug, admin.id, dto);
+  }],
+  ['GET', `${ADMIN}/:slug/stalls`, async (ctx) => {
+    await requireSuperAdmin(ctx);
+    return ctx.services.stallAdmin.listStalls(ctx.params.slug);
+  }],
+  ['POST', `${ADMIN}/:slug/stalls/change`, async (ctx) => {
+    const { admin } = await requireSuperAdmin(ctx);
+    const dto = await validateDto(ChangeGalaStallDto, await readJson(ctx.request));
+    return ctx.services.stallAdmin.changeStall(ctx.params.slug, admin.id, dto);
+  }],
+  ['POST', `${ADMIN}/:slug/stalls/release`, async (ctx) => {
+    const { admin } = await requireSuperAdmin(ctx);
+    const dto = await validateDto(ReleaseGalaStallDto, await readJson(ctx.request));
+    return ctx.services.stallAdmin.releaseStall(ctx.params.slug, admin.id, dto);
+  }],
+  ['GET', `${ADMIN}/:slug/guests`, async (ctx) => {
+    await requireSuperAdmin(ctx);
+    const query = await validateDto(AdminGalaGuestsQueryDto, Object.fromEntries(ctx.url.searchParams));
+    return ctx.services.checkIn.listAdminGuests(ctx.params.slug, query);
+  }],
+  ['GET', `${ADMIN}/:slug/guests/:seatId`, async (ctx) => {
+    await requireSuperAdmin(ctx);
+    return ctx.services.checkIn.getAdminGuest(ctx.params.slug, ctx.params.seatId);
+  }],
+];
+
+const compiled = routes.map(([method, path, handler]) => {
+  const names: string[] = [];
+  const pattern = new RegExp(
+    `^${path.replace(/:([a-zA-Z]+)/g, (_, name: string) => {
+      names.push(name);
+      return '([^/]+)';
+    })}/?$`,
+  );
+  return { method, pattern, names, handler };
+});
+
+function match(method: string, pathname: string) {
+  let pathMatched = false;
+  for (const route of compiled) {
+    const m = route.pattern.exec(pathname);
+    if (!m) continue;
+    pathMatched = true;
+    if (route.method !== method) continue;
+    const params: Record<string, string> = {};
+    route.names.forEach((name, i) => {
+      params[name] = decodeURIComponent(m[i + 1]);
+    });
+    return { handler: route.handler, params };
+  }
+  return pathMatched ? 'method' : null;
+}
+
+async function servePhoto(prisma: PrismaClient, id: string): Promise<Response> {
+  const photo = /^[0-9a-f-]{36}$/i.test(id)
+    ? await prisma.galaPhoto.findUnique({ where: { id } })
+    : null;
+  if (!photo) return json({ statusCode: 404, message: 'Không tìm thấy ảnh.' }, 404);
+  return new Response(photo.data, {
+    headers: {
+      'Content-Type': photo.contentType,
+      'Cache-Control': 'public, max-age=31536000, immutable',
+      'X-Content-Type-Options': 'nosniff',
+    },
+  });
+}
+
+/** Ảnh khách, ảnh gian hàng ở web Đại hội cũ và kho ảnh ACTA (như /api/proxy-image của social). */
+const PROXY_HOSTS: RegExp[] = [
+  /(^|\.)actapilot\.com$/,
+  /(^|\.)acta\.vn$/,
+  /(^|\.)utfs\.io$/,
+  /(^|\.)ufs\.sh$/,
+];
+const PROXY_MAX_BYTES = 8 * 1024 * 1024;
+
+/** Thiệp mời vẽ ảnh lên canvas: ảnh phải cùng tên miền thì mới tải thiệp về được. */
+async function proxyImage(url: URL): Promise<Response> {
+  const fail = (status: number, message: string) => json({ statusCode: status, message }, status);
+  let target: URL;
+  try {
+    target = new URL(url.searchParams.get('url') ?? '');
+  } catch {
+    return fail(400, 'Invalid url');
+  }
+  if (target.protocol !== 'https:' && target.protocol !== 'http:') return fail(400, 'Unsupported protocol');
+  if (!PROXY_HOSTS.some((re) => re.test(target.hostname))) return fail(403, 'Host not allowed');
+  let upstream: Response;
+  try {
+    upstream = await fetch(target.toString(), {
+      headers: { Accept: 'image/*' },
+      redirect: 'manual',
+      signal: AbortSignal.timeout(15_000),
+      cf: { cacheEverything: true, cacheTtl: 86_400 },
+    });
+  } catch {
+    return fail(502, 'Upstream fetch failed');
+  }
+  if (!upstream.ok || !upstream.body) return fail(upstream.status >= 400 ? upstream.status : 502, 'Upstream fetch failed');
+  const contentType = upstream.headers.get('content-type') ?? '';
+  if (!contentType.startsWith('image/')) return fail(415, 'Not an image');
+  const length = Number(upstream.headers.get('content-length') ?? '0');
+  if (length > PROXY_MAX_BYTES) return fail(413, 'Image too large');
+  return new Response(upstream.body, {
+    headers: {
+      'Content-Type': contentType,
+      'Cache-Control': 'public, max-age=604800, immutable',
+      'X-Content-Type-Options': 'nosniff',
+    },
+  });
+}
+
+async function handleApi(request: Request, env: Env, url: URL): Promise<Response> {
+  if (request.method === 'GET' && url.pathname === '/api/proxy-image') {
+    return proxyImage(url);
+  }
+  if (!env.DATABASE_URL) {
+    return json({ statusCode: 503, message: 'Máy chủ chưa được nối cơ sở dữ liệu (DATABASE_URL).' }, 503);
+  }
+  const prisma = new PrismaClient({
+    adapter: new PrismaPg({ connectionString: env.DATABASE_URL }),
+  });
+  try {
+    if (request.method === 'GET' && url.pathname.startsWith(GALA_PHOTO_PATH)) {
+      return await servePhoto(prisma, url.pathname.slice(GALA_PHOTO_PATH.length));
+    }
+    const found = match(request.method, url.pathname);
+    if (found === null) return json({ statusCode: 404, message: `Cannot ${request.method} ${url.pathname}` }, 404);
+    if (found === 'method') return json({ statusCode: 405, message: 'Method Not Allowed' }, 405);
+    const ctx: Ctx = { request, url, params: found.params, services: buildServices(prisma, env), prisma };
+    const result = await found.handler(ctx);
+    return json(result, request.method === 'POST' ? 201 : 200);
+  } catch (error: unknown) {
+    if (error instanceof HttpException) {
+      return json(error.getResponse(), error.getStatus());
+    }
+    console.error('[gala] Lỗi không mong đợi:', error instanceof Error ? (error.stack ?? error.message) : String(error));
+    return json({ statusCode: 500, message: 'Máy chủ đang gặp sự cố. Vui lòng thử lại sau.' }, 500);
+  } finally {
+    await prisma.$disconnect().catch(() => undefined);
+  }
+}
+
+export default {
+  async fetch(request: Request, env: Env): Promise<Response> {
+    const url = new URL(request.url);
+    if (url.pathname.startsWith('/api/')) {
+      return handleApi(request, env, url);
+    }
+    // /thiep/<slug> (và link cũ /dai-hoi-5-12/thiep/<slug> của acta-social):
+    // chuyển sang /thiep?ma=<slug> vì trang tĩnh không có tham số động.
+    const invitation = /^\/(?:dai-hoi-5-12\/)?thiep\/([^/]+)\/?$/.exec(url.pathname);
+    if (invitation) {
+      const target = new URL('/thiep', url);
+      let slug = invitation[1];
+      try {
+        slug = decodeURIComponent(slug);
+      } catch {
+        // Giữ nguyên nếu mã hóa hỏng; trang sẽ báo không tìm thấy thiệp.
+      }
+      target.searchParams.set('ma', slug);
+      return Response.redirect(target.toString(), 302);
+    }
+    // Link cũ của trang Đại hội trên acta-social.
+    if (/^\/dai-hoi-5-12\/?$/.test(url.pathname)) {
+      return Response.redirect(new URL(`/${url.search}`, url).toString(), 301);
+    }
+    return env.ASSETS.fetch(request);
+  },
+} satisfies ExportedHandler<Env>;

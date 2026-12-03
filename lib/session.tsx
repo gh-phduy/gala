@@ -48,21 +48,23 @@ export function notifyUnauthorized() {
   onUnauthorized?.();
 }
 
-function readStorage(): GalaCredentials | null {
-  try {
-    const apiUrl = localStorage.getItem(API_URL_KEY);
-    const accessToken = localStorage.getItem(TOKEN_KEY);
-    return apiUrl && accessToken ? { apiUrl, accessToken } : null;
-  } catch {
-    return null;
-  }
+/**
+ * API nằm cùng tên miền (Worker phục vụ cả trang lẫn /api). Chạy `next dev`
+ * riêng thì đặt NEXT_PUBLIC_API_URL trỏ tới `wrangler dev`.
+ */
+export function galaApiUrl(): string {
+  const configured = process.env.NEXT_PUBLIC_API_URL?.replace(/\/+$/, '');
+  return configured || `${window.location.origin}/api`;
 }
 
-export function readSavedApiUrl(): string {
+function readStorage(): GalaCredentials | null {
   try {
-    return localStorage.getItem(API_URL_KEY) ?? '';
+    // Bản đầu lưu địa chỉ API do người dùng nhập; giờ API luôn cùng tên miền.
+    localStorage.removeItem(API_URL_KEY);
+    const accessToken = localStorage.getItem(TOKEN_KEY);
+    return accessToken ? { apiUrl: galaApiUrl(), accessToken } : null;
   } catch {
-    return '';
+    return null;
   }
 }
 
@@ -88,7 +90,6 @@ export function GalaSessionProvider({ children }: { children: ReactNode }) {
   const setSession = useCallback(
     (next: GalaCredentials, nextUser: AuthUser) => {
       try {
-        localStorage.setItem(API_URL_KEY, next.apiUrl);
         localStorage.setItem(TOKEN_KEY, next.accessToken);
       } catch {
         // Không lưu được thì token chỉ sống tới khi đóng tab.

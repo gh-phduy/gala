@@ -1,9 +1,21 @@
-// Cloudflare Workers chỉ phục vụ file tĩnh trong `out/` (sau `npm run build`).
+// Một Worker cho cả web Đại hội: trang tĩnh trong `out/` (sau `npm run build`)
+// và API `/api/*` (worker/index.ts) đọc ghi Supabase schema `gala`.
+// Secret: DATABASE_URL (npx wrangler secret put DATABASE_URL).
 {
   "name": "gala",
+  "main": "worker/index.ts",
   "compatibility_date": "2026-11-01",
+  "compatibility_flags": ["nodejs_compat"],
   "assets": {
     "directory": "./out",
-    "not_found_handling": "404-page"
-  }
+    "binding": "ASSETS",
+    "not_found_handling": "404-page",
+    // Trang tĩnh được phục vụ trước Worker; các đường dẫn này phải qua Worker
+    // (API, chuyển link thiệp /thiep/<mã> và link cũ /dai-hoi-5-12).
+    "run_worker_first": ["/api/*", "/thiep/*", "/dai-hoi-5-12", "/dai-hoi-5-12/*"]
+  },
+  "vars": {
+    "ACTA_API_URL": "https://api.acta.vn"
+  },
+  "observability": { "enabled": true }
 }
