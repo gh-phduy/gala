@@ -220,7 +220,7 @@ export interface GalaFixture extends GalaBox {
 const FIXTURE_TIPS: Partial<Record<GalaFixtureKind, string>> = {
   pillar: 'Cột hội trường',
   ccdc: 'Tủ CCDC (tủ công cụ dụng cụ)',
-  cabinet: 'Quầy phụ kê sát cột (bản vẽ không ghi tên)',
+  cabinet: 'Quầy phụ kê sát cột',
   'door-left': 'Cửa hông',
   'door-right': 'Cửa ra Foyer',
   'door-main': 'Cửa chính vào hội trường',

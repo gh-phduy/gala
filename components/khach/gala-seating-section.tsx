@@ -377,6 +377,9 @@ export function GalaSeatingSection({
     const label = stall.registered
       ? `Gian ${stall.code}: ${stall.company}`
       : `Gian ${stall.code} (còn trống)`;
+    const tip = stall.registered
+      ? `Gian ${stall.code} · ${stall.company}`
+      : `Gian ${stall.code} · Còn trống, bấm để đăng ký`;
     return (
       <button
         key={stall.id}
@@ -384,7 +387,7 @@ export function GalaSeatingSection({
         className={`st-stall-btn${facing ? ` is-bar-${facing}` : ''}${stall.registered ? ' is-taken' : ''}${dim ? ' is-dim' : ''}${highlight ? ' is-highlight' : ''}`}
         style={style}
         onClick={() => setActiveStallId(stall.id)}
-        title={label}
+        data-tip={tip}
         aria-label={label}
       >
         <span>{stall.code}</span>
@@ -651,11 +654,11 @@ export function GalaSeatingSection({
 
           <div ref={planRef} className='st-plan'>
             <div
+              ref={floorRef}
               className='st-venue'
               style={{ ['--plan-zoom' as string]: zoom }}
             >
               <div
-                ref={floorRef}
                 className='st-floor'
                 style={{ aspectRatio: galaPlanRatio(planFrame) }}
                 role='group'
@@ -716,7 +719,7 @@ export function GalaSeatingSection({
                             ['--rim' as string]: rimGradient(table.seats),
                           }}
                           onClick={() => setActiveTableNo(table.no)}
-                          title={`Bàn ${pad2(table.no)} · ${isFull ? 'Đã đầy' : `Còn ${free} chỗ`}`}
+                          data-tip={`Bàn ${pad2(table.no)} · ${isFull ? `Đã đầy ${table.seats.length}/${table.seats.length}` : `Còn ${free}/${table.seats.length} chỗ trống`}`}
                           aria-label={`Bàn ${pad2(table.no)}, ${isFull ? 'đã đầy' : `còn ${free} chỗ`}`}
                         >
                           <span>{pad2(table.no)}</span>
@@ -741,7 +744,7 @@ export function GalaSeatingSection({
                                 ['--y' as string]: y,
                               }}
                               onClick={() => setActiveSeatId(seat.id)}
-                              title={label}
+                              data-tip={label}
                               aria-label={label}
                             >
                               {seat.no}
@@ -1201,7 +1204,7 @@ function GalaPlanTooltip({
         '[data-tip]',
       );
       const text = el?.dataset.tip;
-      if (!text) {
+      if (!text || (e.pointerType !== 'mouse' && el?.tagName === 'BUTTON')) {
         setTip(null);
         return;
       }
