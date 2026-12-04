@@ -5,6 +5,7 @@ import {
 } from '../../shims/nest-common';
 import type { GalaEventTableRep } from '../../generated/prisma/client';
 import { PrismaService } from '../../common/services/prisma.service';
+import { resolveGalaPhotoUrl } from '../constants/gala-event.constants';
 import { SaveGalaTableRepDto } from '../dto/admin-gala-table-rep.dto';
 import { GalaEventService } from './gala-event.service';
 
@@ -17,6 +18,9 @@ export interface GalaAdminTableRepDto {
   phone: string;
   note: string;
   seatId: string | null;
+  userId: string | null;
+  actaCode: string;
+  photoUrl: string;
   updatedByName: string | null;
   updatedAt: Date;
 }
@@ -30,6 +34,9 @@ function toAdmin(rep: GalaEventTableRep): GalaAdminTableRepDto {
     phone: rep.phone,
     note: rep.note,
     seatId: rep.seatId,
+    userId: rep.userId,
+    actaCode: rep.actaCode,
+    photoUrl: rep.photoUrl,
     updatedByName: rep.updatedByName,
     updatedAt: rep.updatedAt,
   };
@@ -83,30 +90,74 @@ export class GalaTableRepService {
       return { rep: null };
     }
 
+    // Người đại diện: một khách đang có ghế (ở bàn này hay bàn khác), một
+    // thành viên ACTA tìm theo mã VN, hoặc gõ tay. Một người đại diện được nhiều bàn.
     let seatId: string | null = null;
+    let userId: string | null = null;
+    let actaCode = (dto.actaCode ?? '').toUpperCase();
+    let photoUrl = '';
+    let phoneFallback = '';
+
     if (dto.seatId) {
       const seat = await this.prisma.galaEventSeat.findFirst({
         where: { eventId: event.id, id: dto.seatId.toUpperCase() },
-        select: { id: true, tableNo: true, registered: true },
+        select: {
+          id: true,
+          tableNo: true,
+          registered: true,
+          userId: true,
+          actaCode: true,
+          photoKey: true,
+          phone: true,
+        },
       });
-      if (!seat || seat.tableNo !== dto.tableNo) {
-        throw new BadRequestException(`Ghế đã chọn không thuộc ${tableLabel}.`);
-      }
-      if (!seat.registered) {
+      if (!seat || !seat.registered) {
         throw new BadRequestException(
-          'Ghế đã chọn đang trống. Vui lòng tải lại sơ đồ rồi chọn lại.',
+          'Khách đã chọn không còn giữ ghế. Vui lòng tải lại sơ đồ rồi chọn lại.',
         );
       }
-      seatId = seat.id;
+      // Chỉ gắn ghế khi đại diện ngồi tại chính bàn này.
+      if (seat.tableNo === dto.tableNo) seatId = seat.id;
+      userId = seat.userId;
+      actaCode = actaCode || seat.actaCode.toUpperCase();
+      photoUrl = resolveGalaPhotoUrl(seat.photoKey);
+      phoneFallback = seat.phone;
+    }
+
+    const memberId = dto.userId ?? userId;
+    if (memberId) {
+      const member = await this.prisma.actaUser.findUnique({
+        where: { id: memberId },
+        select: {
+          id: true,
+          referenceId: true,
+          avatarUrl: true,
+          phoneNumber: true,
+        },
+      });
+      if (!member && dto.userId) {
+        throw new BadRequestException(
+          'Không tìm thấy thành viên này. Vui lòng tìm lại theo mã VN.',
+        );
+      }
+      if (member) {
+        userId = member.id;
+        actaCode = actaCode || member.referenceId.toUpperCase();
+        photoUrl = photoUrl || member.avatarUrl || '';
+        phoneFallback = phoneFallback || member.phoneNumber || '';
+      }
     }
 
     const data = {
       name: dto.name,
       jobTitle: dto.jobTitle ?? '',
       company: dto.company ?? '',
-      phone: dto.phone ?? '',
+      phone: dto.phone || phoneFallback.slice(0, 30),
       note: dto.note ?? '',
       seatId,
+      userId,
+      actaCode: actaCode.slice(0, 30),
+      photoUrl: photoUrl.slice(0, 500),
       updatedByName: admin.fullName.slice(0, 120) || null,
     };
     const rep = await this.prisma.galaEventTableRep.upsert({

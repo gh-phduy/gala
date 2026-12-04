@@ -272,6 +272,7 @@ export function GalaLiveFloorplanTab({
                 </div>
                 <TableRepButton
                   table={table}
+                  otherTables={otherRepTables(tables, table)}
                   canEdit={canEditReps}
                   onEdit={() => setRepTableNo(table.no)}
                 />
@@ -353,7 +354,9 @@ export function GalaLiveFloorplanTab({
         <GalaTableRepDialog
           key={`${repTable.no}-${repsQuery.isSuccess}`}
           table={repTable}
+          tables={tables}
           rep={adminRepOf(repTable.no)}
+          allReps={repsQuery.data?.reps ?? []}
           onClose={() => setRepTableNo(null)}
         />
       )}
@@ -374,19 +377,43 @@ export function RepMark({ className = '' }: { className?: string }) {
 }
 
 /** Dòng đại diện trong thẻ bàn: bấm để điền hoặc sửa. */
+/** Các bàn khác có cùng người đại diện (theo mã VN, không có mã thì theo tên). */
+function otherRepTables(
+  tables: GalaPublicLayoutTable[],
+  table: GalaPublicLayoutTable,
+): number[] {
+  const rep = table.rep;
+  if (!rep) return [];
+  const key = (r: NonNullable<GalaPublicLayoutTable['rep']>) =>
+    r.actaCode
+      ? `c:${r.actaCode.toUpperCase()}`
+      : `n:${r.name.trim().toLowerCase()}`;
+  return tables
+    .filter((t) => t.no !== table.no && t.rep && key(t.rep) === key(rep))
+    .map((t) => t.no);
+}
+
 function TableRepButton({
   table,
+  otherTables,
   canEdit,
   onEdit,
 }: {
   table: GalaPublicLayoutTable;
+  otherTables: number[];
   canEdit: boolean;
   onEdit: () => void;
 }) {
   const rep = table.rep;
   if (!rep && !canEdit) return null;
   const detail = rep
-    ? [rep.jobTitle, rep.company].filter(Boolean).join(' · ')
+    ? [
+        otherTables.length ? `Đại diện ${otherTables.length + 1} bàn` : '',
+        rep.jobTitle,
+        rep.company,
+      ]
+        .filter(Boolean)
+        .join(' · ')
     : '';
   return (
     <button

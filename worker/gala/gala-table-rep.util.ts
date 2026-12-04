@@ -5,18 +5,62 @@ export interface GalaPublicTableRepDto {
   name: string;
   jobTitle: string;
   company: string;
-  /** Ghế của đại diện nếu họ vẫn ngồi tại bàn này; ghế đã trống hoặc đổi bàn thì null. */
+  actaCode: string;
+  photoUrl: string;
+  /** Ghế của đại diện nếu họ đang ngồi tại chính bàn này; không thì null. */
   seatId: string | null;
 }
 
+type RepFields = Pick<
+  GalaEventTableRep,
+  | 'name'
+  | 'jobTitle'
+  | 'company'
+  | 'seatId'
+  | 'userId'
+  | 'actaCode'
+  | 'photoUrl'
+>;
+
+interface TableSeat {
+  id: string;
+  registered: boolean;
+  userId?: string | null;
+  actaCode: string;
+}
+
+const sameCode = (a: string, b: string) =>
+  Boolean(a) && Boolean(b) && a.trim().toUpperCase() === b.trim().toUpperCase();
+
+/**
+ * Ghế của đại diện tại bàn: ghế đã gắn (nếu vẫn có khách), không thì ghế có
+ * cùng thành viên (userId hoặc mã VN). Đại diện ngồi bàn khác thì null.
+ */
+export function findRepSeatId(
+  rep: RepFields,
+  seats: TableSeat[],
+): string | null {
+  const taken = seats.filter((seat) => seat.registered);
+  if (rep.seatId && taken.some((seat) => seat.id === rep.seatId))
+    return rep.seatId;
+  const match = taken.find(
+    (seat) =>
+      (rep.userId && seat.userId === rep.userId) ||
+      sameCode(rep.actaCode, seat.actaCode),
+  );
+  return match?.id ?? null;
+}
+
 export function toPublicTableRep(
-  rep: Pick<GalaEventTableRep, 'name' | 'jobTitle' | 'company' | 'seatId'>,
-  liveSeatIds: ReadonlySet<string>,
+  rep: RepFields,
+  seats: TableSeat[],
 ): GalaPublicTableRepDto {
   return {
     name: rep.name,
     jobTitle: rep.jobTitle,
     company: rep.company,
-    seatId: rep.seatId && liveSeatIds.has(rep.seatId) ? rep.seatId : null,
+    actaCode: rep.actaCode,
+    photoUrl: rep.photoUrl,
+    seatId: findRepSeatId(rep, seats),
   };
 }

@@ -96,6 +96,10 @@ model GalaEventTableRep {
   phone         String   @default("") @db.VarChar(30)
   note          String   @default("") @db.VarChar(300)
   seatId        String?  @db.VarChar(32)
+  /// Thành viên ACTA chọn qua mã VN (supabase/0004); một người có thể đại diện nhiều bàn.
+  userId        String?
+  actaCode      String   @default("") @db.VarChar(30)
+  photoUrl      String   @default("") @db.VarChar(500)
   updatedByName String?  @db.VarChar(120)
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
@@ -103,6 +107,7 @@ model GalaEventTableRep {
   event GalaEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)
 
   @@unique([eventId, tableNo])
+  @@index([eventId, actaCode])
   @@map("gala_event_table_reps")
   @@schema("gala")
 }

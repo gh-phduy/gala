@@ -61,6 +61,20 @@ export class SaveGalaTableRepDto {
   @MaxLength(300, { message: 'Ghi chú tối đa 300 ký tự.' })
   note?: string;
 
+  /** Thành viên ACTA chọn qua tìm mã VN; một người được đại diện nhiều bàn. */
+  @IsOptional()
+  @Transform(emptyToUndefined)
+  @IsString()
+  @MaxLength(64)
+  userId?: string;
+
+  /** Mã VN của người đại diện (khách tại bàn hoặc thành viên tìm được). */
+  @IsOptional()
+  @Transform(tidy)
+  @IsString()
+  @MaxLength(30)
+  actaCode?: string;
+
   @IsOptional()
   @Transform(emptyToUndefined)
   @Matches(GALA_SEAT_ID_PATTERN, {

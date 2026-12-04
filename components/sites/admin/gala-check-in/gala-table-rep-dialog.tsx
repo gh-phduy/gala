@@ -1,7 +1,7 @@
 'use client';
 
-import { useState, type ReactNode } from 'react';
-import { Crown, Loader2 } from 'lucide-react';
+import { useMemo, useState, type ReactNode } from 'react';
+import { Crown, Loader2, Search, X } from 'lucide-react';
 import { toast } from 'sonner';
 import {
   Dialog,
@@ -11,24 +11,48 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import {
+  useGalaMemberSearch,
   useLoadGalaGuest,
   useSaveGalaTableRep,
 } from '@/hooks/queries/admin/gala-check-in/gala-check-in-queries';
+import { useDebouncedSearch } from '@/hooks/use-debounced-search';
 import type {
   GalaAdminTableRep,
+  GalaPublicLayoutSeat,
   GalaPublicLayoutTable,
 } from '@/types/admin/gala-check-in.type';
 import { GalaGuestPhoto } from './gala-guest-display';
 
 interface GalaTableRepDialogProps {
   table: GalaPublicLayoutTable;
-  /** Bản đầy đủ (có SĐT, ghi chú); chưa tải xong hoặc chưa có đại diện thì null. */
+  /** Cả sơ đồ, để tìm khách ở mọi bàn. */
+  tables: GalaPublicLayoutTable[];
+  /** Bản đầy đủ của bàn này (có SĐT, ghi chú); chưa có đại diện thì null. */
   rep: GalaAdminTableRep | null;
+  /** Đại diện mọi bàn, để báo người đang chọn còn đại diện bàn nào. */
+  allReps: GalaAdminTableRep[];
   onClose: () => void;
 }
 
+/** Người được chọn: một khách đang có ghế, hoặc một thành viên ACTA. */
+type Person =
+  | { kind: 'seat'; seatId: string; userId?: string; actaCode: string }
+  | { kind: 'member'; userId: string; actaCode: string };
+
 const INPUT =
   'h-12 w-full rounded-xl border border-input bg-background px-4 text-base outline-none focus-visible:ring-2 focus-visible:ring-ring';
+
+const pad2 = (n: number) => String(n).padStart(2, '0');
+
+function fold(text: string): string {
+  return text
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .replace(/đ/g, 'd')
+    .replace(/Đ/g, 'D')
+    .toLowerCase()
+    .trim();
+}
 
 function Field({
   id,
@@ -66,16 +90,83 @@ function formatUpdated(rep: GalaAdminTableRep): string {
     : `Cập nhật ${at}`;
 }
 
-/** Super admin điền đại diện bàn: chọn nhanh một khách tại bàn hoặc gõ tay. */
+function sameCode(a?: string | null, b?: string | null): boolean {
+  return Boolean(a && b && a.toUpperCase() === b.toUpperCase());
+}
+
+/** Một dòng kết quả tìm kiếm. */
+function ResultRow({
+  name,
+  photoUrl,
+  detail,
+  badge,
+  active,
+  disabled,
+  onPick,
+}: {
+  name: string;
+  photoUrl: string;
+  detail: string;
+  badge?: string;
+  active: boolean;
+  disabled: boolean;
+  onPick: () => void;
+}) {
+  return (
+    <li>
+      <button
+        type='button'
+        aria-pressed={active}
+        disabled={disabled}
+        onClick={onPick}
+        className={`flex min-h-14 w-full items-center gap-3 rounded-xl px-2.5 py-2 text-left transition ${
+          active
+            ? 'bg-violet-50 ring-1 ring-violet-600 dark:bg-violet-950'
+            : 'hover:bg-muted'
+        }`}
+      >
+        <GalaGuestPhoto
+          guest={{ fullName: name, photoUrl }}
+          className='h-10 w-10 rounded-full text-sm'
+        />
+        <span className='min-w-0 flex-1'>
+          <span className='block truncate font-semibold'>{name}</span>
+          <span className='block truncate text-sm text-muted-foreground'>
+            {detail}
+          </span>
+        </span>
+        {badge && (
+          <span className='shrink-0 rounded-full bg-violet-100 px-2 py-0.5 text-xs font-bold text-violet-800 dark:bg-violet-900 dark:text-violet-100'>
+            {badge}
+          </span>
+        )}
+      </button>
+    </li>
+  );
+}
+
+/**
+ * Super admin chọn đại diện bàn: tìm theo mã VN hoặc tên (khách đã đặt chỗ ở
+ * mọi bàn và thành viên ACTA), chọn nhanh khách tại bàn, hoặc gõ tay.
+ * Một người có thể đại diện nhiều bàn.
+ */
 export function GalaTableRepDialog({
   table,
+  tables,
   rep,
+  allReps,
   onClose,
 }: GalaTableRepDialogProps) {
   const saveRep = useSaveGalaTableRep();
   const loadGuest = useLoadGalaGuest();
-  const tableLabel = `Bàn ${String(table.no).padStart(2, '0')}`;
-  const guests = table.seats.filter((seat) => seat.registered);
+  const tableLabel = `Bàn ${pad2(table.no)}`;
+  const tableGuests = table.seats.filter((seat) => seat.registered);
+
+  const { searchTerm, debouncedTerm, handleSearch } = useDebouncedSearch('', {
+    delay: 300,
+  });
+  const term = debouncedTerm.trim();
+  const memberSearch = useGalaMemberSearch(term);
 
   const [form, setForm] = useState({
     name: rep?.name ?? '',
@@ -84,33 +175,87 @@ export function GalaTableRepDialog({
     phone: rep?.phone ?? '',
     note: rep?.note ?? '',
   });
-  const [seatId, setSeatId] = useState<string | null>(
-    rep?.seatId && guests.some((seat) => seat.id === rep.seatId)
-      ? rep.seatId
-      : null,
-  );
+  const [person, setPerson] = useState<Person | null>(() => {
+    if (!rep) return null;
+    if (rep.seatId) {
+      return {
+        kind: 'seat',
+        seatId: rep.seatId,
+        userId: rep.userId ?? undefined,
+        actaCode: rep.actaCode,
+      };
+    }
+    if (rep.userId) {
+      return { kind: 'member', userId: rep.userId, actaCode: rep.actaCode };
+    }
+    return null;
+  });
   const set = (key: keyof typeof form) => (value: string) =>
     setForm((prev) => ({ ...prev, [key]: value }));
 
   const busy = saveRep.isPending;
 
-  const pickGuest = async (id: string) => {
-    if (id === seatId) {
-      setSeatId(null);
-      return;
-    }
-    const seat = guests.find((item) => item.id === id);
-    if (!seat) return;
-    setSeatId(id);
+  // Khách đã đặt chỗ ở mọi bàn, khớp mã VN hoặc tên.
+  const allGuests = useMemo(
+    () => tables.flatMap((t) => t.seats.filter((seat) => seat.registered)),
+    [tables],
+  );
+  const guestResults = useMemo(() => {
+    if (term.length < 2) return [];
+    const q = fold(term);
+    return allGuests
+      .filter(
+        (seat) =>
+          fold(seat.actaCode).includes(q) || fold(seat.name).includes(q),
+      )
+      .slice(0, 8);
+  }, [allGuests, term]);
+  const memberResults = (memberSearch.data?.members ?? [])
+    .filter(
+      (member) =>
+        !guestResults.some((seat) => sameCode(seat.actaCode, member.actaCode)),
+    )
+    .slice(0, 8);
+
+  /** Các bàn khác mà một người đang đại diện. */
+  const otherTablesOf = (userId?: string | null, actaCode?: string | null) =>
+    allReps
+      .filter(
+        (item) =>
+          item.tableNo !== table.no &&
+          ((userId && item.userId === userId) ||
+            sameCode(item.actaCode, actaCode)),
+      )
+      .map((item) => item.tableNo);
+
+  const repBadge = (userId?: string | null, actaCode?: string | null) => {
+    const others = otherTablesOf(userId, actaCode);
+    return others.length ? `Đang đại diện ${others.length} bàn` : undefined;
+  };
+
+  const isActive = (p: Person) =>
+    Boolean(
+      person &&
+      ((p.kind === 'seat' &&
+        person.kind === 'seat' &&
+        p.seatId === person.seatId) ||
+        (p.kind === 'member' &&
+          person.kind === 'member' &&
+          p.userId === person.userId)),
+    );
+
+  const pickSeat = async (seat: GalaPublicLayoutSeat) => {
+    setPerson({ kind: 'seat', seatId: seat.id, actaCode: seat.actaCode });
     setForm((prev) => ({
       ...prev,
       name: seat.name,
-      jobTitle: seat.jobTitle ?? prev.jobTitle,
-      company: seat.company ?? prev.company,
+      jobTitle: seat.jobTitle || prev.jobTitle,
+      company: seat.company || prev.company,
+      phone: '',
     }));
     // SĐT không có trong sơ đồ: lấy từ hồ sơ khách.
     try {
-      const { guest } = await loadGuest.mutateAsync(id);
+      const { guest } = await loadGuest.mutateAsync(seat.id);
       setForm((prev) => ({
         ...prev,
         name: guest.fullName || prev.name,
@@ -119,9 +264,35 @@ export function GalaTableRepDialog({
         phone: guest.phoneNumber || prev.phone,
       }));
     } catch {
-      // Vẫn dùng được tên trên sơ đồ; SĐT gõ tay.
+      // Vẫn dùng được tên trên sơ đồ; khi lưu máy chủ tự lấy SĐT của ghế.
     }
   };
+
+  const pickMember = (member: {
+    userId: string;
+    fullName: string;
+    actaCode: string;
+    company: string;
+  }) => {
+    setPerson({
+      kind: 'member',
+      userId: member.userId,
+      actaCode: member.actaCode,
+    });
+    setForm((prev) => ({
+      ...prev,
+      name: member.fullName,
+      company: member.company || prev.company,
+      phone: '',
+    }));
+  };
+
+  const selectedOthers = person
+    ? otherTablesOf(
+        person.kind === 'member' ? person.userId : person.userId,
+        person.actaCode,
+      )
+    : [];
 
   const submit = async (clear = false) => {
     const name = clear ? '' : form.name.trim();
@@ -137,7 +308,18 @@ export function GalaTableRepDialog({
         company: form.company,
         phone: form.phone,
         note: form.note,
-        ...(seatId && !clear ? { seatId } : {}),
+        ...(!clear && person?.kind === 'seat' ? { seatId: person.seatId } : {}),
+        ...(!clear && person?.kind === 'member'
+          ? { userId: person.userId }
+          : {}),
+        ...(!clear && person ? { actaCode: person.actaCode } : {}),
+        // Chưa chọn lại ai và giữ nguyên tên: giữ liên kết thành viên cũ.
+        ...(!clear && !person && rep && rep.name === name
+          ? {
+              actaCode: rep.actaCode,
+              ...(rep.userId ? { userId: rep.userId } : {}),
+            }
+          : {}),
       });
       toast.success(
         clear
@@ -152,6 +334,9 @@ export function GalaTableRepDialog({
     }
   };
 
+  const searching = term.length >= 2;
+  const typing = searchTerm.trim() !== term;
+
   return (
     <Dialog
       open
@@ -159,7 +344,7 @@ export function GalaTableRepDialog({
         if (!open && !busy) onClose();
       }}
     >
-      <DialogContent className='max-h-[94dvh] overflow-y-auto rounded-2xl sm:max-w-[520px]'>
+      <DialogContent className='max-h-[94dvh] overflow-y-auto rounded-2xl sm:max-w-[560px]'>
         <DialogHeader className='text-left'>
           <DialogTitle className='flex items-center gap-2 text-xl'>
             <span className='inline-flex h-9 w-9 items-center justify-center rounded-full bg-violet-100 text-violet-800 dark:bg-violet-950 dark:text-violet-200'>
@@ -168,8 +353,8 @@ export function GalaTableRepDialog({
             Đại diện {tableLabel}
           </DialogTitle>
           <DialogDescription className='text-sm'>
-            Họ tên, chức vụ, doanh nghiệp hiện trên sơ đồ khách xem. SĐT và ghi
-            chú chỉ Ban tổ chức thấy.
+            Một người có thể đại diện nhiều bàn. Họ tên, chức vụ, doanh nghiệp
+            hiện trên sơ đồ khách xem; SĐT và ghi chú chỉ Ban tổ chức thấy.
           </DialogDescription>
         </DialogHeader>
 
@@ -180,54 +365,179 @@ export function GalaTableRepDialog({
             void submit();
           }}
         >
-          {guests.length > 0 && (
-            <fieldset className='grid gap-2'>
-              <legend className='mb-1.5 text-sm font-semibold'>
-                Chọn nhanh khách tại bàn
-                <span className='font-normal text-muted-foreground'>
-                  {' '}
-                  · không bắt buộc
-                </span>
-              </legend>
-              <div className='flex flex-wrap gap-2'>
-                {guests.map((seat) => {
-                  const active = seat.id === seatId;
-                  return (
-                    <button
-                      key={seat.id}
-                      type='button'
-                      aria-pressed={active}
-                      disabled={busy}
-                      onClick={() => void pickGuest(seat.id)}
-                      className={`inline-flex max-w-full items-center gap-2 rounded-full border py-1 pl-1 pr-3 text-sm transition ${
-                        active
-                          ? 'border-violet-600 bg-violet-50 font-semibold text-violet-900 ring-1 ring-violet-600 dark:bg-violet-950 dark:text-violet-100'
-                          : 'border-border hover:bg-muted'
-                      }`}
-                    >
-                      <GalaGuestPhoto
-                        guest={{ fullName: seat.name, photoUrl: seat.photoUrl }}
-                        className='h-7 w-7 rounded-full text-[11px]'
-                      />
-                      <span className='truncate'>
-                        Ghế {seat.no} · {seat.name}
-                      </span>
-                      {active && loadGuest.isPending && (
-                        <Loader2
-                          className='h-3.5 w-3.5 animate-spin'
-                          aria-label='Đang lấy SĐT'
+          <div className='grid gap-2'>
+            <label htmlFor='rep-search' className='text-sm font-semibold'>
+              Tìm người đại diện
+              <span className='font-normal text-muted-foreground'>
+                {' '}
+                · mã VN hoặc tên
+              </span>
+            </label>
+            <div className='relative'>
+              <Search
+                className='pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground'
+                aria-hidden='true'
+              />
+              <input
+                id='rep-search'
+                type='search'
+                value={searchTerm}
+                onChange={(e) => handleSearch(e.target.value)}
+                placeholder='VD: VN20567'
+                autoComplete='off'
+                className={`${INPUT} pl-11`}
+              />
+              {(typing || memberSearch.isFetching) && searching && (
+                <Loader2
+                  className='absolute right-4 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin text-muted-foreground'
+                  aria-label='Đang tìm'
+                />
+              )}
+            </div>
+
+            {searching ? (
+              <div className='grid max-h-72 gap-3 overflow-y-auto rounded-xl border border-border p-2'>
+                {guestResults.length > 0 && (
+                  <section>
+                    <p className='px-2 pb-1 text-xs font-bold uppercase tracking-wide text-muted-foreground'>
+                      Khách đã đặt chỗ
+                    </p>
+                    <ul className='grid gap-1'>
+                      {guestResults.map((seat) => (
+                        <ResultRow
+                          key={seat.id}
+                          name={seat.name}
+                          photoUrl={seat.photoUrl}
+                          detail={[
+                            seat.actaCode,
+                            `Bàn ${pad2(seat.tableNo)} · Ghế ${seat.no}`,
+                            seat.company,
+                          ]
+                            .filter(Boolean)
+                            .join(' · ')}
+                          badge={repBadge(undefined, seat.actaCode)}
+                          active={isActive({
+                            kind: 'seat',
+                            seatId: seat.id,
+                            actaCode: seat.actaCode,
+                          })}
+                          disabled={busy}
+                          onPick={() => void pickSeat(seat)}
                         />
-                      )}
-                    </button>
-                  );
-                })}
+                      ))}
+                    </ul>
+                  </section>
+                )}
+                {memberResults.length > 0 && (
+                  <section>
+                    <p className='px-2 pb-1 text-xs font-bold uppercase tracking-wide text-muted-foreground'>
+                      Thành viên ACTA
+                    </p>
+                    <ul className='grid gap-1'>
+                      {memberResults.map((member) => (
+                        <ResultRow
+                          key={member.userId}
+                          name={member.fullName}
+                          photoUrl={member.photoUrl}
+                          detail={[
+                            member.actaCode,
+                            member.seat
+                              ? `Bàn ${pad2(member.seat.tableNo)} · Ghế ${member.seat.seatNo}`
+                              : 'Chưa đặt chỗ',
+                            member.company,
+                          ]
+                            .filter(Boolean)
+                            .join(' · ')}
+                          badge={repBadge(member.userId, member.actaCode)}
+                          active={isActive({
+                            kind: 'member',
+                            userId: member.userId,
+                            actaCode: member.actaCode,
+                          })}
+                          disabled={busy}
+                          onPick={() => pickMember(member)}
+                        />
+                      ))}
+                    </ul>
+                  </section>
+                )}
+                {!typing &&
+                  !memberSearch.isFetching &&
+                  guestResults.length === 0 &&
+                  memberResults.length === 0 && (
+                    <p className='px-2 py-3 text-sm text-muted-foreground'>
+                      Không thấy ai khớp “{term}”. Có thể gõ tay họ tên bên
+                      dưới.
+                    </p>
+                  )}
               </div>
-              <p className='text-xs text-muted-foreground'>
-                {seatId
-                  ? 'Đại diện gắn với ghế này; khách sẽ thấy dấu đại diện trên ghế. Bấm lại để bỏ gắn.'
-                  : 'Đại diện không ngồi bàn này hoặc chưa đặt chỗ thì gõ tay bên dưới.'}
+            ) : (
+              tableGuests.length > 0 && (
+                <div className='grid gap-1.5'>
+                  <p className='text-xs text-muted-foreground'>
+                    Hoặc chọn nhanh khách tại bàn:
+                  </p>
+                  <div className='flex flex-wrap gap-2'>
+                    {tableGuests.map((seat) => {
+                      const active = isActive({
+                        kind: 'seat',
+                        seatId: seat.id,
+                        actaCode: seat.actaCode,
+                      });
+                      return (
+                        <button
+                          key={seat.id}
+                          type='button'
+                          aria-pressed={active}
+                          disabled={busy}
+                          onClick={() => void pickSeat(seat)}
+                          className={`inline-flex max-w-full items-center gap-2 rounded-full border py-1 pl-1 pr-3 text-sm transition ${
+                            active
+                              ? 'border-violet-600 bg-violet-50 font-semibold text-violet-900 ring-1 ring-violet-600 dark:bg-violet-950 dark:text-violet-100'
+                              : 'border-border hover:bg-muted'
+                          }`}
+                        >
+                          <GalaGuestPhoto
+                            guest={{
+                              fullName: seat.name,
+                              photoUrl: seat.photoUrl,
+                            }}
+                            className='h-7 w-7 rounded-full text-[11px]'
+                          />
+                          <span className='truncate'>
+                            Ghế {seat.no} · {seat.name}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )
+            )}
+          </div>
+
+          {person && (
+            <div className='flex items-start gap-2 rounded-xl bg-violet-50 px-3 py-2.5 text-sm text-violet-950 dark:bg-violet-950 dark:text-violet-50'>
+              <Crown className='mt-0.5 h-4 w-4 shrink-0' aria-hidden='true' />
+              <p className='min-w-0 flex-1'>
+                Đã chọn <strong>{form.name || 'người này'}</strong>
+                {person.actaCode && ` (${person.actaCode})`}.
+                {selectedOthers.length > 0 &&
+                  ` Người này cũng đang đại diện ${selectedOthers
+                    .map((no) => `Bàn ${pad2(no)}`)
+                    .join(', ')}.`}
+                {loadGuest.isPending && ' Đang lấy SĐT…'}
               </p>
-            </fieldset>
+              <button
+                type='button'
+                onClick={() => setPerson(null)}
+                aria-label='Bỏ chọn, gõ tay'
+                title='Bỏ chọn, gõ tay'
+                className='-m-1 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full hover:bg-violet-100 dark:hover:bg-violet-900'
+              >
+                <X className='h-4 w-4' aria-hidden='true' />
+              </button>
+            </div>
           )}
 
           <Field id='rep-name' label='Họ tên người đại diện'>
@@ -264,7 +574,9 @@ export function GalaTableRepDialog({
                 onChange={(e) => set('phone')(e.target.value)}
                 maxLength={30}
                 autoComplete='off'
-                placeholder='VD: 0901 234 567'
+                placeholder={
+                  person ? 'Để trống: lấy từ hồ sơ khi lưu' : 'VD: 0901 234 567'
+                }
                 className={INPUT}
               />
             </Field>

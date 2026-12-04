@@ -403,6 +403,22 @@ export function GalaSeatingSection({
   const activeRepSeat = activeRep?.seatId
     ? (activeTable?.seats.find((seat) => seat.id === activeRep.seatId) ?? null)
     : null;
+  // Một người có thể đại diện nhiều bàn: so theo mã VN, không có mã thì theo tên.
+  const repKey = (rep: { actaCode?: string; name: string }) =>
+    rep.actaCode
+      ? `c:${rep.actaCode.toUpperCase()}`
+      : `n:${normText(rep.name)}`;
+  const activeRepOtherTables =
+    activeTable && activeRep
+      ? layout.tables
+          .filter(
+            (t) =>
+              t.no !== activeTable.no &&
+              t.rep &&
+              repKey(t.rep) === repKey(activeRep),
+          )
+          .map((t) => t.no)
+      : [];
   const activeSeatInvitation = activeSeatEntry
     ? myInvitations.find((inv) => inv.seat?.id === activeSeatEntry.seat.id)
     : undefined;
@@ -842,10 +858,12 @@ export function GalaSeatingSection({
                 </p>
                 {activeRep ? (
                   <div className='st-rep-body'>
-                    {activeRepSeat ? (
+                    {activeRepSeat || activeRep.photoUrl ? (
                       <GuestAvatar
                         name={activeRep.name}
-                        photoUrl={activeRepSeat.photoUrl}
+                        photoUrl={
+                          activeRepSeat?.photoUrl || activeRep.photoUrl || ''
+                        }
                       />
                     ) : (
                       <span className='st-rep-icon' aria-hidden='true'>
@@ -856,6 +874,14 @@ export function GalaSeatingSection({
                       <strong>{activeRep.name}</strong>
                       {activeRep.jobTitle && <span>{activeRep.jobTitle}</span>}
                       {activeRep.company && <small>{activeRep.company}</small>}
+                      {activeRepOtherTables.length > 0 && (
+                        <em className='st-rep-more'>
+                          Cũng đại diện{' '}
+                          {activeRepOtherTables
+                            .map((no) => `Bàn ${pad2(no)}`)
+                            .join(', ')}
+                        </em>
+                      )}
                     </div>
                     {activeRepSeat && (
                       <button

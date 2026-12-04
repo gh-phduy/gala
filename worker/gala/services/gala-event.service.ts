@@ -520,10 +520,20 @@ export class GalaEventService {
       }),
       this.prisma.galaEventTableRep.findMany({
         where: { eventId: event.id },
-        select: { tableNo: true, name: true, jobTitle: true, company: true, seatId: true },
+        select: {
+          tableNo: true,
+          name: true,
+          jobTitle: true,
+          company: true,
+          seatId: true,
+          userId: true,
+          actaCode: true,
+          photoUrl: true,
+        },
       }),
     ]);
 
+    const seatUserIds = new Map(seats.map((s) => [s.id, s.userId]));
     const tableMap = new Map<number, GalaLayoutSeatDto[]>();
     for (const s of seats) {
       const list = tableMap.get(s.tableNo) ?? [];
@@ -549,13 +559,14 @@ export class GalaEventService {
       .sort((a, b) => a[0] - b[0])
       .map(([no, tableSeats]) => {
         const rep = tableReps.find((r) => r.tableNo === no);
-        const liveSeatIds = new Set(
-          tableSeats.filter((seat) => seat.registered).map((seat) => seat.id),
-        );
+        const seatUsers = tableSeats.map((seat) => ({
+          ...seat,
+          userId: seatUserIds.get(seat.id) ?? null,
+        }));
         return {
           no,
           seats: tableSeats,
-          rep: rep ? toPublicTableRep(rep, liveSeatIds) : null,
+          rep: rep ? toPublicTableRep(rep, seatUsers) : null,
         };
       });
 

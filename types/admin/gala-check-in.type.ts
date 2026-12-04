@@ -187,6 +187,8 @@ export interface GalaPublicTableRep {
   name: string;
   jobTitle: string;
   company: string;
+  actaCode: string;
+  photoUrl: string;
   /** Ghế của đại diện nếu họ vẫn ngồi tại bàn; null khi không gắn ghế. */
   seatId: string | null;
 }
@@ -203,6 +205,7 @@ export interface GalaAdminTableRep extends Omit<GalaPublicTableRep, 'seatId'> {
   phone: string;
   note: string;
   seatId: string | null;
+  userId: string | null;
   updatedByName: string | null;
   updatedAt: string;
 }
@@ -215,7 +218,11 @@ export interface SaveGalaTableRepPayload {
   company: string;
   phone: string;
   note: string;
+  /** Ghế của khách được chọn (bàn nào cũng được). */
   seatId?: string;
+  /** Thành viên ACTA tìm theo mã VN. */
+  userId?: string;
+  actaCode?: string;
 }
 
 export interface GalaPublicLayoutResponse {
