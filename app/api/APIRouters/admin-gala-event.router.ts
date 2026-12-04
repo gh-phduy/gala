@@ -15,6 +15,7 @@ export const admin_gala_event = {
   seatSyncPreview: (slug: string) =>
     `/admin/gala-events/${slug}/seat-sync/preview`,
   seatSyncApply: (slug: string) => `/admin/gala-events/${slug}/seat-sync/apply`,
+  tableReps: (slug: string) => `/admin/gala-events/${slug}/table-reps`,
   guests: (slug: string) => `/admin/gala-events/${slug}/guests`,
   guest: (slug: string, seatId: string) =>
     `/admin/gala-events/${slug}/guests/${seatId}`,

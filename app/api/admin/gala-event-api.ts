@@ -20,6 +20,8 @@ import type {
   LookupGalaPhoneResponse,
   ReleaseGalaSeatPayload,
   ReleaseGalaStallPayload,
+  GalaAdminTableRep,
+  SaveGalaTableRepPayload,
   UndoGalaCheckInPayload,
 } from '@/types/admin/gala-check-in.type';
 
@@ -209,6 +211,29 @@ export class AdminGalaEventApi {
         ...this.tokens,
         params: query as Record<string, unknown>,
       },
+    );
+    return res.data;
+  }
+
+  /** Đại diện các bàn kèm SĐT, ghi chú. */
+  async listTableReps(
+    slug: string = GALA_DEFAULT_SLUG,
+  ): Promise<{ reps: GalaAdminTableRep[] }> {
+    const res = await api.get<{ reps: GalaAdminTableRep[] }>(
+      APIRouters.admin_gala_event.tableReps(slug),
+      { ...this.tokens },
+    );
+    return res.data;
+  }
+
+  /** Chỉ Super admin. Họ tên để trống là xóa đại diện. */
+  async saveTableRep(
+    payload: SaveGalaTableRepPayload,
+    slug: string = GALA_DEFAULT_SLUG,
+  ): Promise<{ rep: GalaAdminTableRep | null }> {
+    const res = await api.post<{ rep: GalaAdminTableRep | null }>(
+      APIRouters.admin_gala_event.tableReps(slug),
+      { data: payload, ...this.tokens },
     );
     return res.data;
   }

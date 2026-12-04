@@ -1,10 +1,11 @@
 'use client';
 
 import { useState } from 'react';
-import { RefreshCw } from 'lucide-react';
+import { Crown, Plus, RefreshCw } from 'lucide-react';
 import { toast } from 'sonner';
 import {
   useAdminGalaFloorplan,
+  useAdminGalaTableReps,
   useLoadGalaGuest,
 } from '@/hooks/queries/admin/gala-check-in/gala-check-in-queries';
 import { useIsMobile } from '@/hooks/use-mobile';
@@ -15,6 +16,7 @@ import type {
   GalaSeatTarget,
 } from '@/types/admin/gala-check-in.type';
 import { GalaFilterButtons } from './gala-filter-buttons';
+import { GalaTableRepDialog } from './gala-table-rep-dialog';
 import { GalaTableSheet } from './gala-table-sheet';
 
 interface GalaLiveFloorplanTabProps {
@@ -26,7 +28,7 @@ interface GalaLiveFloorplanTabProps {
   onAssignSeat?: (target: Omit<GalaSeatTarget, 'guest'>) => void;
 }
 
-type TableFilter = 'all' | 'pending' | 'free';
+type TableFilter = 'all' | 'pending' | 'free' | 'no-rep';
 
 function countSeats(table: GalaPublicLayoutTable) {
   const taken = table.seats.filter((seat) => seat.registered);
@@ -60,6 +62,12 @@ export function GalaLiveFloorplanTab({
   const [filter, setFilter] = useState<TableFilter>('all');
   // Trên điện thoại: chạm bàn rồi mới chọn ghế trong danh sách.
   const [openTableNo, setOpenTableNo] = useState<number | null>(null);
+  // Đại diện bàn: chỉ Super admin sửa (cùng quyền thêm người vào ghế).
+  const canEditReps = Boolean(onAssignSeat);
+  const repsQuery = useAdminGalaTableReps();
+  const [repTableNo, setRepTableNo] = useState<number | null>(null);
+  const adminRepOf = (tableNo: number) =>
+    repsQuery.data?.reps.find((rep) => rep.tableNo === tableNo) ?? null;
 
   const handleSeatClick = async (seat: GalaPublicLayoutSeat) => {
     if (loadGuest.isPending) return;
@@ -122,7 +130,13 @@ export function GalaLiveFloorplanTab({
       label: 'Còn ghế',
       test: (table: GalaPublicLayoutTable) => countSeats(table).free > 0,
     },
+    {
+      key: 'no-rep',
+      label: 'Chưa có đại diện',
+      test: (table: GalaPublicLayoutTable) => !table.rep,
+    },
   ] as const;
+  const repTable = tables.find((table) => table.no === repTableNo) ?? null;
   const visibleTables = tables.filter(
     filters.find((item) => item.key === filter)?.test ?? (() => true),
   );
@@ -156,6 +170,10 @@ export function GalaLiveFloorplanTab({
               {item.label}
             </li>
           ))}
+          <li className='inline-flex items-center gap-1.5'>
+            <RepMark className='static' />
+            Đại diện bàn
+          </li>
         </ul>
         <button
           type='button'
@@ -208,8 +226,14 @@ export function GalaLiveFloorplanTab({
                       : 'border-border bg-background'
                 }`}
               >
-                <span className='text-2xl font-bold leading-none tabular-nums'>
+                <span className='inline-flex items-center gap-1 text-2xl font-bold leading-none tabular-nums'>
                   {String(table.no).padStart(2, '0')}
+                  {table.rep && (
+                    <Crown
+                      className='h-4 w-4 text-violet-700 dark:text-violet-300'
+                      aria-label='Đã có đại diện'
+                    />
+                  )}
                 </span>
                 <span className='grid grid-cols-5 gap-1' aria-hidden='true'>
                   {table.seats.map((seat) => (
@@ -246,19 +270,25 @@ export function GalaLiveFloorplanTab({
                     {present}/{taken}
                   </span>
                 </div>
+                <TableRepButton
+                  table={table}
+                  canEdit={canEditReps}
+                  onEdit={() => setRepTableNo(table.no)}
+                />
                 <div className='grid grid-cols-5 gap-1'>
                   {table.seats.map((seat) => {
                     const isPresent = seat.registered && seat.checkedIn;
                     const isMovingSeat = seat.id === movingGuest?.seatId;
+                    const isRepSeat = seat.id === table.rep?.seatId;
                     const label = !seat.registered
                       ? `Bàn ${table.no}, ghế ${seat.no}: trống${
                           onAssignSeat && !movingGuest
                             ? '. Bấm để thêm thành viên'
                             : ''
                         }`
-                      : `Bàn ${table.no}, ghế ${seat.no}: ${seat.name}, ${
-                          isPresent ? 'đã có mặt' : 'chưa đến'
-                        }`;
+                      : `Bàn ${table.no}, ghế ${seat.no}: ${seat.name}${
+                          isRepSeat ? ' (đại diện bàn)' : ''
+                        }, ${isPresent ? 'đã có mặt' : 'chưa đến'}`;
                     return (
                       <button
                         key={seat.id}
@@ -271,7 +301,7 @@ export function GalaLiveFloorplanTab({
                         title={label}
                         aria-label={label}
                         data-seat={seat.id}
-                        className={`flex h-10 items-center justify-center rounded-md text-sm font-semibold transition ${
+                        className={`relative flex h-10 items-center justify-center rounded-md text-sm font-semibold transition ${
                           isPresent
                             ? 'bg-emerald-600 text-white hover:bg-emerald-700'
                             : seat.registered
@@ -284,6 +314,7 @@ export function GalaLiveFloorplanTab({
                         }${isMovingSeat ? ' ring-4 ring-sky-600' : ''}`}
                       >
                         {seat.no}
+                        {isRepSeat && <RepMark />}
                       </button>
                     );
                   })}
@@ -300,6 +331,8 @@ export function GalaLiveFloorplanTab({
           counts={countSeats(tables[openIndex])}
           movingGuest={movingGuest}
           canAssign={Boolean(onAssignSeat)}
+          canEditRep={canEditReps}
+          onEditRep={() => setRepTableNo(tables[openIndex].no)}
           loadingSeatId={loadGuest.isPending ? loadGuest.variables : undefined}
           onPickSeat={(seat) => void handleSeatClick(seat)}
           onPrevious={
@@ -315,6 +348,80 @@ export function GalaLiveFloorplanTab({
           onClose={() => setOpenTableNo(null)}
         />
       )}
+
+      {repTable && (
+        <GalaTableRepDialog
+          key={`${repTable.no}-${repsQuery.isSuccess}`}
+          table={repTable}
+          rep={adminRepOf(repTable.no)}
+          onClose={() => setRepTableNo(null)}
+        />
+      )}
     </div>
+  );
+}
+
+/** Dấu vương miện nhỏ ở góc ghế của người đại diện bàn. */
+export function RepMark({ className = '' }: { className?: string }) {
+  return (
+    <span
+      aria-hidden='true'
+      className={`absolute -right-1.5 -top-1.5 inline-flex h-4 w-4 items-center justify-center rounded-full bg-violet-700 text-white ring-2 ring-background ${className}`}
+    >
+      <Crown className='h-2.5 w-2.5' />
+    </span>
+  );
+}
+
+/** Dòng đại diện trong thẻ bàn: bấm để điền hoặc sửa. */
+function TableRepButton({
+  table,
+  canEdit,
+  onEdit,
+}: {
+  table: GalaPublicLayoutTable;
+  canEdit: boolean;
+  onEdit: () => void;
+}) {
+  const rep = table.rep;
+  if (!rep && !canEdit) return null;
+  const detail = rep
+    ? [rep.jobTitle, rep.company].filter(Boolean).join(' · ')
+    : '';
+  return (
+    <button
+      type='button'
+      disabled={!canEdit}
+      onClick={onEdit}
+      title={rep ? 'Sửa đại diện bàn' : 'Thêm đại diện bàn'}
+      className={`mb-2.5 flex min-h-11 w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm transition ${
+        rep
+          ? 'bg-violet-50 text-violet-950 enabled:hover:bg-violet-100 dark:bg-violet-950 dark:text-violet-50 dark:enabled:hover:bg-violet-900'
+          : 'border border-dashed border-muted-foreground/50 text-muted-foreground enabled:hover:border-violet-600 enabled:hover:text-violet-800 dark:enabled:hover:text-violet-200'
+      }`}
+    >
+      {rep ? (
+        <Crown
+          className='h-4 w-4 shrink-0 text-violet-700 dark:text-violet-300'
+          aria-hidden='true'
+        />
+      ) : (
+        <Plus className='h-4 w-4 shrink-0' aria-hidden='true' />
+      )}
+      <span className='min-w-0 flex-1'>
+        {rep ? (
+          <>
+            <span className='block truncate font-semibold'>{rep.name}</span>
+            {detail && (
+              <span className='block truncate text-xs opacity-75'>
+                {detail}
+              </span>
+            )}
+          </>
+        ) : (
+          'Thêm đại diện bàn'
+        )}
+      </span>
+    </button>
   );
 }

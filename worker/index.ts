@@ -29,6 +29,7 @@ import {
 import { SetGalaInvitationEnabledDto } from './gala/dto/admin-gala-event.dto';
 import { ApplyGalaSeatSyncDto } from './gala/dto/admin-gala-seat-sync.dto';
 import { ChangeGalaStallDto, ReleaseGalaStallDto } from './gala/dto/admin-gala-stall.dto';
+import { SaveGalaTableRepDto } from './gala/dto/admin-gala-table-rep.dto';
 import { GalaEventService } from './gala/services/gala-event.service';
 import { GalaCheckInService } from './gala/services/gala-check-in.service';
 import { GalaGuestBookingService } from './gala/services/gala-guest-booking.service';
@@ -36,6 +37,7 @@ import { GalaSeatAdminService } from './gala/services/gala-seat-admin.service';
 import { GalaSeatSyncService } from './gala/services/gala-seat-sync.service';
 import { GalaStallAdminService } from './gala/services/gala-stall-admin.service';
 import { GalaStallRegistrationService } from './gala/services/gala-stall-registration.service';
+import { GalaTableRepService } from './gala/services/gala-table-rep.service';
 
 export interface Env {
   ASSETS: Fetcher;
@@ -59,6 +61,7 @@ function buildServices(prisma: PrismaClient, env: Env) {
     seatAdmin: new GalaSeatAdminService(prisma, galaEvent, checkIn),
     seatSync: new GalaSeatSyncService(prisma, galaEvent),
     stallAdmin: new GalaStallAdminService(prisma, galaEvent),
+    tableReps: new GalaTableRepService(prisma, galaEvent),
   };
 }
 type Services = ReturnType<typeof buildServices>;
@@ -279,6 +282,15 @@ const routes: Array<[string, string, Handler]> = [
     const { admin } = await requireSuperAdmin(ctx);
     const dto = await validateDto(ReleaseGalaStallDto, await readJson(ctx.request));
     return ctx.services.stallAdmin.releaseStall(ctx.params.slug, admin.id, dto);
+  }],
+  ['GET', `${ADMIN}/:slug/table-reps`, async (ctx) => {
+    await requireSuperAdmin(ctx);
+    return ctx.services.tableReps.listReps(ctx.params.slug);
+  }],
+  ['POST', `${ADMIN}/:slug/table-reps`, async (ctx) => {
+    const { admin } = await requireSuperAdmin(ctx);
+    const dto = await validateDto(SaveGalaTableRepDto, await readJson(ctx.request));
+    return ctx.services.tableReps.saveRep(ctx.params.slug, admin, dto);
   }],
   ['GET', `${ADMIN}/:slug/guests`, async (ctx) => {
     await requireSuperAdmin(ctx);

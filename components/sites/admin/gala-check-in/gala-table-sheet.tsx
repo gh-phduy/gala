@@ -1,6 +1,14 @@
 'use client';
 
-import { ChevronLeft, ChevronRight, Loader2, X } from 'lucide-react';
+import {
+  ChevronLeft,
+  ChevronRight,
+  Crown,
+  Loader2,
+  Pencil,
+  Plus,
+  X,
+} from 'lucide-react';
 import {
   Dialog,
   DialogContent,
@@ -20,6 +28,9 @@ interface GalaTableSheetProps {
   movingGuest: GalaAdminGuest | null;
   /** Super admin: ghế trống chạm được để thêm thành viên. */
   canAssign?: boolean;
+  /** Super admin: điền hoặc sửa đại diện bàn. */
+  canEditRep?: boolean;
+  onEditRep?: () => void;
   loadingSeatId?: string;
   onPickSeat: (seat: GalaPublicLayoutSeat) => void;
   onPrevious?: () => void;
@@ -36,6 +47,8 @@ export function GalaTableSheet({
   counts,
   movingGuest,
   canAssign = false,
+  canEditRep = false,
+  onEditRep,
   loadingSeatId,
   onPickSeat,
   onPrevious,
@@ -92,11 +105,56 @@ export function GalaTableSheet({
           </button>
         </header>
 
+        {(table.rep || canEditRep) && (
+          <div className='shrink-0 border-b border-border px-4 py-3'>
+            <button
+              type='button'
+              disabled={!canEditRep}
+              onClick={onEditRep}
+              className={`flex min-h-14 w-full items-center gap-3 rounded-xl px-3 py-2 text-left transition ${
+                table.rep
+                  ? 'bg-violet-50 text-violet-950 enabled:active:bg-violet-100 dark:bg-violet-950 dark:text-violet-50'
+                  : 'border border-dashed border-muted-foreground/50 text-muted-foreground enabled:active:bg-muted'
+              }`}
+            >
+              <span className='inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-violet-700 text-white'>
+                {table.rep ? (
+                  <Crown className='h-5 w-5' aria-hidden='true' />
+                ) : (
+                  <Plus className='h-5 w-5' aria-hidden='true' />
+                )}
+              </span>
+              <span className='min-w-0 flex-1'>
+                <span className='block text-xs font-semibold uppercase tracking-wide opacity-70'>
+                  Đại diện bàn
+                </span>
+                <span className='block truncate text-base font-bold'>
+                  {table.rep ? table.rep.name : 'Chưa có, chạm để điền'}
+                </span>
+                {table.rep && (table.rep.jobTitle || table.rep.company) && (
+                  <span className='block truncate text-sm opacity-80'>
+                    {[table.rep.jobTitle, table.rep.company]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </span>
+                )}
+              </span>
+              {canEditRep && table.rep && (
+                <Pencil
+                  className='h-4 w-4 shrink-0 opacity-60'
+                  aria-hidden='true'
+                />
+              )}
+            </button>
+          </div>
+        )}
+
         <ul className='min-h-0 flex-1 divide-y divide-border overflow-y-auto overscroll-contain'>
           {table.seats.map((seat) => (
             <li key={seat.id}>
               <SeatRow
                 seat={seat}
+                isRep={seat.id === table.rep?.seatId}
                 movingGuest={movingGuest}
                 canAssign={canAssign}
                 isLoading={seat.id === loadingSeatId}
@@ -112,12 +170,14 @@ export function GalaTableSheet({
 
 function SeatRow({
   seat,
+  isRep,
   movingGuest,
   canAssign,
   isLoading,
   onPick,
 }: {
   seat: GalaPublicLayoutSeat;
+  isRep: boolean;
   movingGuest: GalaAdminGuest | null;
   canAssign: boolean;
   isLoading: boolean;
@@ -179,6 +239,12 @@ function SeatRow({
         >
           {seat.registered ? seat.name : 'Ghế trống'}
         </span>
+        {isRep && (
+          <span className='mt-0.5 inline-flex items-center gap-1 rounded-full bg-violet-100 px-2 py-0.5 text-xs font-bold text-violet-800 dark:bg-violet-950 dark:text-violet-200'>
+            <Crown className='h-3 w-3' aria-hidden='true' />
+            Đại diện bàn
+          </span>
+        )}
         {status && (
           <span className={`block text-sm font-semibold ${status.tone}`}>
             {status.label}

@@ -18,6 +18,7 @@ import type {
   ConfirmGalaCheckInPayload,
   ReleaseGalaSeatPayload,
   ReleaseGalaStallPayload,
+  SaveGalaTableRepPayload,
   UndoGalaCheckInPayload,
 } from '@/types/admin/gala-check-in.type';
 
@@ -28,6 +29,8 @@ export const galaCheckInKeys = {
   floorplan: (slug: string) =>
     [...galaCheckInKeys.all, 'floorplan', slug] as const,
   stalls: (slug: string) => [...galaCheckInKeys.all, 'stalls', slug] as const,
+  tableReps: (slug: string) =>
+    [...galaCheckInKeys.all, 'table-reps', slug] as const,
 };
 
 /** Tách khỏi `galaCheckInKeys.all` để soát vé không làm bản đang xem tải lại. */
@@ -67,6 +70,27 @@ export function useAdminGalaFloorplan(slug: string = GALA_DEFAULT_SLUG) {
     queryFn: () => api.getFloorplanLayout(slug),
     enabled: Boolean(accessToken),
     refetchInterval: 10_000,
+  });
+}
+
+export function useAdminGalaTableReps(slug: string = GALA_DEFAULT_SLUG) {
+  const { api, accessToken } = useAdminGalaApi();
+  return useQuery({
+    queryKey: galaCheckInKeys.tableReps(slug),
+    queryFn: () => api.listTableReps(slug),
+    enabled: Boolean(accessToken),
+  });
+}
+
+export function useSaveGalaTableRep(slug: string = GALA_DEFAULT_SLUG) {
+  const { api } = useAdminGalaApi();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: SaveGalaTableRepPayload) =>
+      api.saveTableRep(payload, slug),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: galaCheckInKeys.all });
+    },
   });
 }
 

@@ -30,6 +30,7 @@ import {
 } from '../gala-member.util';
 import { holdGalaSeatMap } from '../gala-seat-map-lock.util';
 import { ConfirmGalaSeatDto } from '../dto/gala-event.dto';
+import { GalaPublicTableRepDto, toPublicTableRep } from '../gala-table-rep.util';
 
 export interface GalaLayoutSeatDto {
   id: string;
@@ -50,6 +51,8 @@ export interface GalaLayoutSeatDto {
 export interface GalaLayoutTableDto {
   no: number;
   seats: GalaLayoutSeatDto[];
+  /** Đại diện bàn do Ban tổ chức điền; chưa có thì null. */
+  rep: GalaPublicTableRepDto | null;
 }
 
 export interface GalaLayoutStallDto {
@@ -500,7 +503,7 @@ export class GalaEventService {
   async getLayout(slug: string, userId?: string) {
     const event = await this.findEventOrThrow(slug);
 
-    const [seats, stalls] = await Promise.all([
+    const [seats, stalls, tableReps] = await Promise.all([
       this.prisma.galaEventSeat.findMany({
         where: { eventId: event.id },
         orderBy: [{ tableNo: 'asc' }, { seatNo: 'asc' }],
@@ -514,6 +517,10 @@ export class GalaEventService {
             select: { id: true, key: true },
           },
         },
+      }),
+      this.prisma.galaEventTableRep.findMany({
+        where: { eventId: event.id },
+        select: { tableNo: true, name: true, jobTitle: true, company: true, seatId: true },
       }),
     ]);
 
@@ -540,7 +547,17 @@ export class GalaEventService {
 
     const tables: GalaLayoutTableDto[] = Array.from(tableMap.entries())
       .sort((a, b) => a[0] - b[0])
-      .map(([no, tableSeats]) => ({ no, seats: tableSeats }));
+      .map(([no, tableSeats]) => {
+        const rep = tableReps.find((r) => r.tableNo === no);
+        const liveSeatIds = new Set(
+          tableSeats.filter((seat) => seat.registered).map((seat) => seat.id),
+        );
+        return {
+          no,
+          seats: tableSeats,
+          rep: rep ? toPublicTableRep(rep, liveSeatIds) : null,
+        };
+      });
 
     const sortedStalls: GalaLayoutStallDto[] = stalls
       .slice()

@@ -38,6 +38,7 @@ model GalaEvent {
   seats       GalaEventSeat[]
   stalls      GalaEventStall[]
   invitations GalaInvitation[]
+  tableReps   GalaEventTableRep[]
 
   @@index([isActive, popupEnabled])
   @@map("gala_events")
@@ -80,6 +81,29 @@ model GalaEventSeat {
   @@index([eventId, userId])
   @@index([eventId, checkedInAt])
   @@map("gala_event_seats")
+  @@schema("gala")
+}
+
+/// Đại diện bàn, Ban tổ chức điền ở /admin (SQL: supabase/0003_gala_event_table_reps.sql).
+/// `seatId` trỏ tới ghế của người đại diện nếu họ ngồi tại bàn; không bắt buộc.
+model GalaEventTableRep {
+  id            String   @id @default(cuid())
+  eventId       String
+  tableNo       Int
+  name          String   @db.VarChar(120)
+  jobTitle      String   @default("") @db.VarChar(80)
+  company       String   @default("") @db.VarChar(160)
+  phone         String   @default("") @db.VarChar(30)
+  note          String   @default("") @db.VarChar(300)
+  seatId        String?  @db.VarChar(32)
+  updatedByName String?  @db.VarChar(120)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  event GalaEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@unique([eventId, tableNo])
+  @@map("gala_event_table_reps")
   @@schema("gala")
 }
 

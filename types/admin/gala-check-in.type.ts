@@ -99,10 +99,7 @@ export interface GalaSeatSyncReview extends GalaSeatSyncSeat {
 
 /** Những gì sẽ ghi nếu đồng bộ; lúc này máy chủ chưa ghi gì. */
 export type GalaStallSyncField =
-  | 'contactName'
-  | 'website'
-  | 'description'
-  | 'images';
+  'contactName' | 'website' | 'description' | 'images';
 
 export interface GalaStallSyncStall {
   stallId: string;
@@ -181,11 +178,44 @@ export interface GalaPublicLayoutSeat {
   name: string;
   actaCode: string;
   photoUrl: string;
+  company?: string;
+  jobTitle?: string;
+}
+
+/** Phần công khai của đại diện bàn (không có SĐT, ghi chú). */
+export interface GalaPublicTableRep {
+  name: string;
+  jobTitle: string;
+  company: string;
+  /** Ghế của đại diện nếu họ vẫn ngồi tại bàn; null khi không gắn ghế. */
+  seatId: string | null;
 }
 
 export interface GalaPublicLayoutTable {
   no: number;
   seats: GalaPublicLayoutSeat[];
+  rep: GalaPublicTableRep | null;
+}
+
+/** Đại diện bàn đầy đủ cho Ban tổ chức. */
+export interface GalaAdminTableRep extends Omit<GalaPublicTableRep, 'seatId'> {
+  tableNo: number;
+  phone: string;
+  note: string;
+  seatId: string | null;
+  updatedByName: string | null;
+  updatedAt: string;
+}
+
+/** Họ tên để trống là xóa đại diện của bàn. */
+export interface SaveGalaTableRepPayload {
+  tableNo: number;
+  name: string;
+  jobTitle: string;
+  company: string;
+  phone: string;
+  note: string;
+  seatId?: string;
 }
 
 export interface GalaPublicLayoutResponse {

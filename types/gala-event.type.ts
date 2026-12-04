@@ -28,9 +28,19 @@ export interface GalaLayoutSeat {
   photoUrl: string;
 }
 
+/** Đại diện bàn do Ban tổ chức điền. */
+export interface GalaTableRep {
+  name: string;
+  jobTitle: string;
+  company: string;
+  /** Ghế của đại diện nếu họ ngồi tại bàn này. */
+  seatId: string | null;
+}
+
 export interface GalaLayoutTable {
   no: number;
   seats: GalaLayoutSeat[];
+  rep?: GalaTableRep | null;
 }
 
 export interface GalaStallImage {

@@ -21,6 +21,7 @@ import {
   Check,
   ChevronDown,
   ChevronUp,
+  Crown,
   Globe,
   Lock,
   Minus,
@@ -398,6 +399,10 @@ export function GalaSeatingSection({
   const activeTableTaken = activeTable
     ? activeTable.seats.filter((seat) => seat.registered)
     : [];
+  const activeRep = activeTable?.rep ?? null;
+  const activeRepSeat = activeRep?.seatId
+    ? (activeTable?.seats.find((seat) => seat.id === activeRep.seatId) ?? null)
+    : null;
   const activeSeatInvitation = activeSeatEntry
     ? myInvitations.find((inv) => inv.seat?.id === activeSeatEntry.seat.id)
     : undefined;
@@ -719,7 +724,7 @@ export function GalaSeatingSection({
                             ['--rim' as string]: rimGradient(table.seats),
                           }}
                           onClick={() => setActiveTableNo(table.no)}
-                          data-tip={`Bàn ${pad2(table.no)} · ${isFull ? `Đã đầy ${table.seats.length}/${table.seats.length}` : `Còn ${free}/${table.seats.length} chỗ trống`}`}
+                          data-tip={`Bàn ${pad2(table.no)}${table.rep ? ` · Đại diện: ${table.rep.name}` : ''} · ${isFull ? `Đã đầy ${table.seats.length}/${table.seats.length}` : `Còn ${free}/${table.seats.length} chỗ trống`}`}
                           aria-label={`Bàn ${pad2(table.no)}, ${isFull ? 'đã đầy' : `còn ${free} chỗ`}`}
                         >
                           <span>{pad2(table.no)}</span>
@@ -731,14 +736,15 @@ export function GalaSeatingSection({
                           const r = 39;
                           const x = `${(50 + r * Math.cos(angle)).toFixed(2)}%`;
                           const y = `${(50 + r * Math.sin(angle)).toFixed(2)}%`;
+                          const isRep = seat.id === table.rep?.seatId;
                           const label = seat.registered
-                            ? `Bàn ${pad2(table.no)} · Ghế ${seat.no}: ${seat.name}${seat.checkedIn ? ' (đã có mặt)' : ''}`
+                            ? `Bàn ${pad2(table.no)} · Ghế ${seat.no}: ${seat.name}${isRep ? ' · Đại diện bàn' : ''}${seat.checkedIn ? ' (đã có mặt)' : ''}`
                             : `Bàn ${pad2(table.no)} · Ghế ${seat.no}, còn trống`;
                           return (
                             <button
                               key={seat.id}
                               type='button'
-                              className={`st-mini-seat${seatStateClass(seat, mySeatIds)}`}
+                              className={`st-mini-seat${seatStateClass(seat, mySeatIds)}${isRep ? ' is-rep' : ''}`}
                               style={{
                                 ['--x' as string]: x,
                                 ['--y' as string]: y,
@@ -852,10 +858,15 @@ export function GalaSeatingSection({
                     onClick={() => setActiveSeatId(seat.id)}
                     aria-label={
                       seat.registered
-                        ? `Ghế ${seat.no}: ${seat.name}`
+                        ? `Ghế ${seat.no}: ${seat.name}${seat.id === activeRep?.seatId ? ', đại diện bàn' : ''}`
                         : `Ghế ${seat.no}, còn trống`
                     }
                   >
+                    {seat.id === activeRep?.seatId && (
+                      <span className='st-rep-crown' aria-hidden='true'>
+                        <Crown />
+                      </span>
+                    )}
                     {seat.registered ? (
                       <>
                         <GuestAvatar
@@ -881,6 +892,34 @@ export function GalaSeatingSection({
             </div>
 
             <div className='st-guests'>
+              {activeRep && (
+                <section className='st-rep-card' aria-label='Đại diện bàn'>
+                  <span className='st-rep-icon' aria-hidden='true'>
+                    <Crown />
+                  </span>
+                  <div className='st-rep-text'>
+                    <small>Đại diện bàn</small>
+                    <strong>{activeRep.name}</strong>
+                    {(activeRep.jobTitle || activeRep.company) && (
+                      <span>
+                        {[activeRep.jobTitle, activeRep.company]
+                          .filter(Boolean)
+                          .join(' · ')}
+                      </span>
+                    )}
+                  </div>
+                  {activeRepSeat && (
+                    <button
+                      type='button'
+                      className='st-rep-seat'
+                      onClick={() => setActiveSeatId(activeRepSeat.id)}
+                      aria-label={`Xem ghế ${activeRepSeat.no} của đại diện bàn`}
+                    >
+                      Ghế {activeRepSeat.no}
+                    </button>
+                  )}
+                </section>
+              )}
               <h4>
                 Khách cùng bàn{' '}
                 <span>
@@ -904,7 +943,15 @@ export function GalaSeatingSection({
                           photoUrl={seat.photoUrl}
                         />
                         <span className='st-guest-text'>
-                          <strong>{seat.name}</strong>
+                          <strong>
+                            {seat.name}
+                            {seat.id === activeRep?.seatId && (
+                              <em className='st-rep-tag'>
+                                <Crown aria-hidden='true' />
+                                Đại diện
+                              </em>
+                            )}
+                          </strong>
                           <small>
                             {[
                               `Ghế ${seat.no}`,

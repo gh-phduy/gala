@@ -954,6 +954,12 @@
   color: #fff;
 }
 
+/* Ghế đại diện bàn: viền xanh đậm cùng màu chữ hội trường. */
+.st-mini-seat.is-rep {
+  z-index: 2;
+  border: 2px solid var(--dh-navy);
+}
+
 /* Nền ghế cho biết trạng thái, vòng xanh bên ngoài cho biết ghế của tôi. */
 .st-mini-seat.is-mine {
   z-index: 2;
@@ -1711,6 +1717,126 @@
 
 .st-guest-text small {
   font-size: 0.9rem;
+}
+
+/* ── Đại diện bàn ──────────────────────────────────────────────────────── */
+
+.st-rep-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 14px;
+  padding: 12px 14px;
+  border: 1px solid var(--dh-line);
+  border-radius: 18px;
+  background:
+    linear-gradient(135deg, rgba(255, 255, 255, 0.7), rgba(255, 255, 255, 0)),
+    var(--dh-cream);
+  box-shadow: 0 10px 24px -18px rgba(140, 88, 10, 0.7);
+}
+
+.st-rep-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--dh-navy);
+  color: var(--dh-gold-light);
+  box-shadow: 0 0 0 2px var(--dh-paper), 0 0 0 3.5px var(--dh-gold);
+}
+
+.st-rep-icon svg {
+  width: 22px;
+  height: 22px;
+}
+
+.st-rep-text {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  line-height: 1.4;
+}
+
+.st-rep-text small {
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--dh-bronze);
+}
+
+.st-rep-text strong {
+  font-family: var(--dh-display);
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: var(--dh-navy);
+  overflow-wrap: anywhere;
+}
+
+.st-rep-text span {
+  font-size: 0.9rem;
+  color: var(--dh-ink);
+}
+
+.st-guests .st-rep-seat {
+  flex: none;
+  width: auto;
+  padding: 7px 12px;
+  border: 1px solid var(--dh-line);
+  border-radius: 999px;
+  background: var(--dh-paper);
+  font-size: 0.85rem;
+  font-weight: 700;
+  white-space: nowrap;
+  color: var(--dh-navy);
+}
+
+.st-guests .st-rep-seat:hover {
+  background: var(--dh-cream-deep);
+}
+
+.st-rep-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-left: 8px;
+  padding: 1px 8px 1px 6px;
+  border-radius: 999px;
+  background: var(--dh-navy);
+  font-size: 0.72rem;
+  font-style: normal;
+  font-weight: 700;
+  vertical-align: 2px;
+  color: var(--dh-gold-light);
+}
+
+.st-rep-tag svg {
+  width: 11px;
+  height: 11px;
+}
+
+/* Vương miện nhỏ trên đầu ghế đại diện, ở bàn phóng to. */
+.st-rep-crown {
+  position: absolute;
+  top: -9px;
+  left: 50%;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--dh-navy);
+  color: var(--dh-gold-light);
+  box-shadow: 0 0 0 2px #fff;
+  translate: -50% 0;
+}
+
+.st-rep-crown svg {
+  width: 13px;
+  height: 13px;
 }
 
 /* ── Gian hàng & ảnh ───────────────────────────────────────────────────── */
