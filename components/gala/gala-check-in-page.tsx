@@ -5,6 +5,7 @@ import {
   ArrowLeftRight,
   ChevronRight,
   CloudDownload,
+  ScanText,
   LayoutGrid,
   Phone,
   Search,
@@ -32,6 +33,7 @@ import {
 } from '@/components/sites/admin/gala-check-in/gala-manual-lookup-tab';
 import { GalaPhoneCheckIn } from '@/components/sites/admin/gala-check-in/gala-phone-check-in';
 import { GalaSeatSyncDialog } from '@/components/sites/admin/gala-check-in/gala-seat-sync-dialog';
+import { GalaLetterDialog } from '@/components/sites/admin/gala-check-in/gala-letter-dialog';
 import { GalaStallsTab } from '@/components/sites/admin/gala-check-in/gala-stalls-tab';
 
 const TABS = [
@@ -62,6 +64,7 @@ export default function GalaCheckInPage() {
   const [movingGuest, setMovingGuest] = useState<GalaAdminGuest | null>(null);
   const [seatTarget, setSeatTarget] = useState<GalaSeatTarget | null>(null);
   const [syncOpen, setSyncOpen] = useState(false);
+  const [letterOpen, setLetterOpen] = useState(false);
   // Ghế trống Super admin vừa chạm để thêm thành viên.
   const [assignTarget, setAssignTarget] = useState<Omit<
     GalaSeatTarget,
@@ -246,6 +249,14 @@ export default function GalaCheckInPage() {
             <CloudDownload className='h-5 w-5 shrink-0' aria-hidden='true' />
             Lấy chỗ ngồi từ web Đại hội
           </button>
+          <button
+            type='button'
+            onClick={() => setLetterOpen(true)}
+            className='inline-flex min-h-12 w-full items-center justify-center gap-2.5 rounded-xl border border-amber-400 bg-amber-50 px-5 text-base font-semibold text-amber-950 hover:bg-amber-100 sm:w-auto dark:bg-amber-950/40 dark:text-amber-100 dark:hover:bg-amber-950'
+          >
+            <ScanText className='h-5 w-5 shrink-0' aria-hidden='true' />
+            Nhập khách từ thư mời
+          </button>
           <GalaInvitationToggle />
         </div>
       )}
@@ -282,6 +293,13 @@ export default function GalaCheckInPage() {
       )}
 
       {syncOpen && <GalaSeatSyncDialog onClose={() => setSyncOpen(false)} />}
+
+      {letterOpen && (
+        <GalaLetterDialog
+          onClose={() => setLetterOpen(false)}
+          onSaved={(guest) => selectGuest(guest)}
+        />
+      )}
 
       {assignTarget && (
         <GalaAssignMemberDialog

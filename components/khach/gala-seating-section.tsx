@@ -1008,6 +1008,11 @@ export function GalaSeatingSection({
                               .filter(Boolean)
                               .join(' · ')}
                           </small>
+                          {seat.invitedBy && (
+                            <em className='st-invited-by'>
+                              Khách mời của {seat.invitedBy}
+                            </em>
+                          )}
                         </span>
                       </button>
                     </li>
@@ -1081,6 +1086,11 @@ export function GalaSeatingSection({
                   ]
                     .filter(Boolean)
                     .join(' · ')}
+                </p>
+              )}
+              {activeSeatEntry.seat.invitedBy && (
+                <p className='st-invited-by'>
+                  Khách mời của {activeSeatEntry.seat.invitedBy}
                 </p>
               )}
               <p

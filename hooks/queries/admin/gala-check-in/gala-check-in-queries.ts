@@ -19,6 +19,7 @@ import type {
   ReleaseGalaSeatPayload,
   ReleaseGalaStallPayload,
   SaveGalaTableRepPayload,
+  UpdateGalaGuestInfoPayload,
   UndoGalaCheckInPayload,
 } from '@/types/admin/gala-check-in.type';
 
@@ -88,6 +89,36 @@ export function useSaveGalaTableRep(slug: string = GALA_DEFAULT_SLUG) {
   return useMutation({
     mutationFn: (payload: SaveGalaTableRepPayload) =>
       api.saveTableRep(payload, slug),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: galaCheckInKeys.all });
+    },
+  });
+}
+
+export function useReadGalaLetter(slug: string = GALA_DEFAULT_SLUG) {
+  const { api } = useAdminGalaApi();
+  return useMutation({
+    mutationFn: (letter: File) => api.readLetter(letter, slug),
+  });
+}
+
+export function useCreateGalaGuest(slug: string = GALA_DEFAULT_SLUG) {
+  const { api } = useAdminGalaApi();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (form: FormData) => api.createGuest(form, slug),
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: galaCheckInKeys.all });
+    },
+  });
+}
+
+export function useUpdateGalaGuestInfo(slug: string = GALA_DEFAULT_SLUG) {
+  const { api } = useAdminGalaApi();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: UpdateGalaGuestInfoPayload) =>
+      api.updateGuestInfo(payload, slug),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: galaCheckInKeys.all });
     },

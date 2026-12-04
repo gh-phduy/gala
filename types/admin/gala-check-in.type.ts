@@ -11,6 +11,8 @@ export interface GalaAdminGuest {
   phoneNumber: string;
   company: string;
   jobTitle: string;
+  /** "Khách mời của …" (người giới thiệu). */
+  invitedBy: string;
   province: string;
   photoUrl: string;
   ticketCode: string;
@@ -180,6 +182,24 @@ export interface GalaPublicLayoutSeat {
   photoUrl: string;
   company?: string;
   jobTitle?: string;
+  invitedBy?: string;
+}
+
+/** Các ô AI đọc được trên ảnh thư mời; ô không có trên thư thì rỗng. */
+export interface GalaLetterReading {
+  honorific: string;
+  fullName: string;
+  jobTitle: string;
+  company: string;
+  invitedBy: string;
+}
+
+export interface UpdateGalaGuestInfoPayload {
+  seatId: string;
+  guestKey: string;
+  invitedBy?: string;
+  jobTitle?: string;
+  company?: string;
 }
 
 /** Phần công khai của đại diện bàn (không có SĐT, ghi chú). */

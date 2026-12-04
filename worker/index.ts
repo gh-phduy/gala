@@ -6,6 +6,7 @@ import { HttpException } from './shims/nest-common';
 import { validateDto } from './gala/validate';
 import {
   GALA_GUEST_PHOTO_MAX_BYTES,
+  GALA_LETTER_MAX_BYTES,
   GALA_STALL_IMAGE_MAX_BYTES,
   GALA_STALL_MAX_IMAGES,
 } from './gala/constants/gala-event.constants';
@@ -30,6 +31,11 @@ import { SetGalaInvitationEnabledDto } from './gala/dto/admin-gala-event.dto';
 import { ApplyGalaSeatSyncDto } from './gala/dto/admin-gala-seat-sync.dto';
 import { ChangeGalaStallDto, ReleaseGalaStallDto } from './gala/dto/admin-gala-stall.dto';
 import { SaveGalaTableRepDto } from './gala/dto/admin-gala-table-rep.dto';
+import {
+  AdminCreateGalaGuestDto,
+  UpdateGalaGuestInfoDto,
+} from './gala/dto/admin-gala-guest-letter.dto';
+import { readGalaLetter } from './gala/gala-letter-reader';
 import { GalaEventService } from './gala/services/gala-event.service';
 import { GalaCheckInService } from './gala/services/gala-check-in.service';
 import { GalaGuestBookingService } from './gala/services/gala-guest-booking.service';
@@ -50,6 +56,10 @@ export interface Env {
    * Super admin giả, không cần dán token. Bản deploy không có biến này.
    */
   GALA_DEV_LOGIN?: string;
+  /** Khóa OpenAI để đọc ảnh thư mời ở /admin (secret; trên máy đặt trong .dev.vars). */
+  OPENAI_API_KEY?: string;
+  /** Model đọc thư, mặc định gpt-6.1-terra. */
+  OPENAI_LETTER_MODEL?: string;
 }
 
 /** Mọi service của một request, dựng tay thay cho DI của NestJS. */
@@ -332,6 +342,33 @@ const routes: Array<[string, string, Handler]> = [
     const { admin } = await requireSuperAdmin(ctx);
     const dto = await validateDto(SaveGalaTableRepDto, await readJson(ctx.request));
     return ctx.services.tableReps.saveRep(ctx.params.slug, admin, dto);
+  }],
+  // Đọc ảnh thư mời bằng OpenAI: trả về các ô để admin xem lại, không lưu gì.
+  ['POST', `${ADMIN}/:slug/letters/read`, async (ctx) => {
+    await requireSuperAdmin(ctx);
+    throttle(ctx.request, 'gala-letter', 60, 10 * 60_000);
+    const form = await readForm(ctx.request);
+    const [letter] = await readFiles(form, 'letter', GALA_LETTER_MAX_BYTES, 1);
+    if (!letter) throw new HttpException('Vui lòng chọn ảnh thư mời.', 400);
+    return { letter: await readGalaLetter(ctx.env, letter) };
+  }],
+  ['POST', `${ADMIN}/:slug/guests/create`, async (ctx) => {
+    const { admin } = await requireSuperAdmin(ctx);
+    const form = await readForm(ctx.request);
+    const [photo] = await readFiles(form, 'photo', GALA_GUEST_PHOTO_MAX_BYTES, 1);
+    const dto = await validateDto(AdminCreateGalaGuestDto, formFields(form));
+    const { seatId } = await ctx.services.guestBooking.adminCreateGuest(
+      ctx.params.slug,
+      admin.id,
+      dto,
+      photo,
+    );
+    return ctx.services.checkIn.getAdminGuest(ctx.params.slug, seatId);
+  }],
+  ['POST', `${ADMIN}/:slug/guests/update-info`, async (ctx) => {
+    const { admin } = await requireSuperAdmin(ctx);
+    const dto = await validateDto(UpdateGalaGuestInfoDto, await readJson(ctx.request));
+    return ctx.services.seatAdmin.updateGuestInfo(ctx.params.slug, admin.id, dto);
   }],
   ['GET', `${ADMIN}/:slug/guests`, async (ctx) => {
     await requireSuperAdmin(ctx);

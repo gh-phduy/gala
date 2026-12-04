@@ -16,6 +16,7 @@ import { sanitizeJpeg } from '../../thien-su/thien-su-attachment.helper';
 import {
   buildInvitationSlug,
   buildTicketCode,
+  GALA_ADMIN_LETTER_SOURCE,
   GALA_GUEST_BOOKING_SOURCE,
   GALA_GUEST_ERROR_CODES,
   GALA_GUEST_PHOTO_MIN_EDGE,
@@ -23,6 +24,7 @@ import {
   generateQrToken,
 } from '../constants/gala-event.constants';
 import { BookGalaGuestSeatDto } from '../dto/gala-event.dto';
+import { AdminCreateGalaGuestDto } from '../dto/admin-gala-guest-letter.dto';
 import { GalaEventService, GalaInvitationViewDto } from './gala-event.service';
 
 interface GuestBooking {
@@ -30,6 +32,13 @@ interface GuestBooking {
   seatId: string;
   fullName: string;
   phone: string;
+}
+
+/** Thông tin thêm khi Super admin tạo chỗ từ thư mời. */
+interface GuestExtra {
+  jobTitle: string;
+  company: string;
+  invitedBy: string;
 }
 
 type GalaDb = Pick<Prisma.TransactionClient, 'galaEventSeat' | 'actaUser'>;
@@ -83,9 +92,77 @@ export class GalaGuestBookingService {
     return this.toView(seat, event);
   }
 
+  /**
+   * Super admin tạo chỗ cho khách ngoài ACTA từ thư mời. Cùng các kiểm tra như
+   * khách tự đặt (ghế trống, SĐT chưa giữ chỗ); ảnh chân dung không bắt buộc.
+   * Trả về mã ghế; route đọc lại khách để trả về.
+   */
+  async adminCreateGuest(
+    slug: string,
+    adminId: string,
+    dto: AdminCreateGalaGuestDto,
+    photo?: Express.Multer.File,
+  ): Promise<{ seatId: string }> {
+    const portrait = photo?.buffer?.length ? this.readPortrait(photo) : null;
+    const event = await this.galaEventService.findEventOrThrow(slug);
+    const booking: GuestBooking = {
+      event,
+      seatId: dto.seatId.trim().toUpperCase(),
+      fullName: dto.fullName,
+      phone: dto.phoneNumber,
+    };
+    const extra: GuestExtra = {
+      jobTitle: dto.jobTitle ?? '',
+      company: dto.company ?? '',
+      invitedBy: dto.invitedBy ?? '',
+    };
+
+    try {
+      await this.findIssuedOrAssertBookable(this.prisma, booking);
+    } catch (error: unknown) {
+      throw this.adminWording(error);
+    }
+
+    const uploaded = portrait ? await this.uploadPortrait(portrait) : null;
+    try {
+      await this.claimSeat(
+        booking,
+        uploaded?.fileUrl ?? '',
+        extra,
+        GALA_ADMIN_LETTER_SOURCE,
+      );
+    } catch (error: unknown) {
+      if (uploaded) await this.discardUnusedPortrait(uploaded);
+      throw this.adminWording(error);
+    }
+    this.logger.log(
+      `Super admin ${adminId} tạo chỗ ${booking.seatId} từ thư mời (${slug})`,
+    );
+    return { seatId: booking.seatId };
+  }
+
+  /** Câu báo lỗi cho khách tự đặt không hợp với người đang ở trang quản lý. */
+  private adminWording(error: unknown): unknown {
+    if (!(error instanceof ConflictException)) return error;
+    const code = (error.getResponse?.() as { code?: string } | undefined)?.code;
+    if (code === GALA_GUEST_ERROR_CODES.PHONE_HAS_ACCOUNT) {
+      return new ConflictException(
+        'SĐT này là của một thành viên ACTA. Hãy dùng "Thêm người" ở ghế trống để gán thành viên, rồi bổ sung thư mời cho họ.',
+      );
+    }
+    if (code === GALA_GUEST_ERROR_CODES.PHONE_ALREADY_BOOKED) {
+      return new ConflictException(
+        'SĐT này đã giữ một chỗ. Tìm khách đó và bổ sung thư mời cho họ thay vì tạo chỗ mới.',
+      );
+    }
+    return error;
+  }
+
   private claimSeat(
     booking: GuestBooking,
     photoUrl: string,
+    extra: GuestExtra = { jobTitle: '', company: '', invitedBy: '' },
+    createdBy: string = GALA_GUEST_BOOKING_SOURCE,
   ): Promise<IssuedSeat> {
     const { event, seatId, fullName, phone } = booking;
     return this.prisma.$transaction(async (tx) => {
@@ -104,6 +181,9 @@ export class GalaGuestBookingService {
           name: fullName,
           phone,
           photoKey: photoUrl,
+          jobTitle: extra.jobTitle,
+          company: extra.company,
+          invitedBy: extra.invitedBy,
           invitationSlug,
           registeredAt: new Date(),
         },
@@ -119,7 +199,7 @@ export class GalaGuestBookingService {
           ticketCode: buildTicketCode(seatId),
           qrToken: generateQrToken(),
           rsvpStatus: 'attending',
-          createdBy: GALA_GUEST_BOOKING_SOURCE,
+          createdBy,
         },
       });
       return tx.galaEventSeat.findUniqueOrThrow({

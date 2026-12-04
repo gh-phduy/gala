@@ -21,6 +21,8 @@ import type {
   ReleaseGalaSeatPayload,
   ReleaseGalaStallPayload,
   GalaAdminTableRep,
+  GalaLetterReading,
+  UpdateGalaGuestInfoPayload,
   SaveGalaTableRepPayload,
   UndoGalaCheckInPayload,
 } from '@/types/admin/gala-check-in.type';
@@ -29,6 +31,8 @@ export const GALA_DEFAULT_SLUG = 'dai-hoi-5-12';
 
 /** Máy chủ chờ web Đại hội tối đa 15 giây rồi mới ghi, nên phải chờ lâu hơn mặc định. */
 const SEAT_SYNC_TIMEOUT_MS = 50_000;
+/** AI đọc ảnh thư có thể mất tới vài chục giây. */
+const LETTER_TIMEOUT_MS = 60_000;
 
 export class AdminGalaEventApi {
   constructor(
@@ -211,6 +215,44 @@ export class AdminGalaEventApi {
         ...this.tokens,
         params: query as Record<string, unknown>,
       },
+    );
+    return res.data;
+  }
+
+  /** Chỉ Super admin. AI đọc ảnh thư mời, không lưu gì. */
+  async readLetter(
+    letter: File,
+    slug: string = GALA_DEFAULT_SLUG,
+  ): Promise<{ letter: GalaLetterReading }> {
+    const form = new FormData();
+    form.append('letter', letter);
+    const res = await api.post<{ letter: GalaLetterReading }>(
+      APIRouters.admin_gala_event.readLetter(slug),
+      { data: form, ...this.tokens, timeout: LETTER_TIMEOUT_MS },
+    );
+    return res.data;
+  }
+
+  /** Chỉ Super admin. Tạo chỗ cho khách ngoài ACTA từ thư mời. */
+  async createGuest(
+    form: FormData,
+    slug: string = GALA_DEFAULT_SLUG,
+  ): Promise<{ guest: GalaAdminGuest }> {
+    const res = await api.post<{ guest: GalaAdminGuest }>(
+      APIRouters.admin_gala_event.createGuest(slug),
+      { data: form, ...this.tokens },
+    );
+    return res.data;
+  }
+
+  /** Chỉ Super admin. Bổ sung "khách mời của …" cho khách đã có chỗ. */
+  async updateGuestInfo(
+    payload: UpdateGalaGuestInfoPayload,
+    slug: string = GALA_DEFAULT_SLUG,
+  ): Promise<{ guest: GalaAdminGuest }> {
+    const res = await api.post<{ guest: GalaAdminGuest }>(
+      APIRouters.admin_gala_event.updateGuestInfo(slug),
+      { data: payload, ...this.tokens },
     );
     return res.data;
   }

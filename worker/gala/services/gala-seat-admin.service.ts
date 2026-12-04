@@ -5,7 +5,11 @@ import {
   Logger,
   NotFoundException,
 } from '../../shims/nest-common';
-import { GalaEventSeat, GalaInvitation, Prisma } from '../../generated/prisma/client';
+import {
+  GalaEventSeat,
+  GalaInvitation,
+  Prisma,
+} from '../../generated/prisma/client';
 import { PrismaService } from '../../common/services/prisma.service';
 import {
   buildInvitationSlug,
@@ -20,6 +24,7 @@ import {
   ReleaseGalaSeatDto,
   SearchGalaMembersDto,
 } from '../dto/admin-gala-seat.dto';
+import { UpdateGalaGuestInfoDto } from '../dto/admin-gala-guest-letter.dto';
 import {
   MEMBER_SELECT,
   memberSeatFields,
@@ -38,6 +43,7 @@ const EMPTY_SEAT = {
   company: '',
   jobTitle: '',
   companyDesc: '',
+  invitedBy: '',
   phone: '',
   email: '',
   actaCode: '',
@@ -61,6 +67,7 @@ function pickGuest(seat: GalaEventSeat): SeatGuest {
     company: seat.company,
     jobTitle: seat.jobTitle,
     companyDesc: seat.companyDesc,
+    invitedBy: seat.invitedBy,
     phone: seat.phone,
     email: seat.email,
     actaCode: seat.actaCode,
@@ -139,6 +146,37 @@ export class GalaSeatAdminService {
 
     this.logger.log(`Super admin ${adminId} xóa chỗ ${seatId} (${slug})`);
     return { seatId };
+  }
+
+  /**
+   * Bổ sung "khách mời của …" (và chức vụ, doanh nghiệp nếu gửi kèm) cho khách
+   * đang có chỗ, thường đọc từ ảnh thư mời của họ.
+   */
+  async updateGuestInfo(
+    slug: string,
+    adminId: string,
+    dto: UpdateGalaGuestInfoDto,
+  ): Promise<{ guest: GalaAdminGuestDto }> {
+    const event = await this.galaEventService.findEventOrThrow(slug);
+    const seatId = dto.seatId.trim().toUpperCase();
+
+    await this.prisma.$transaction(async (tx) => {
+      const seats = await this.lockSeats(tx, event.id, [seatId]);
+      this.getOccupiedSeat(seats, seatId, dto.guestKey);
+      await tx.galaEventSeat.update({
+        where: { id: seatId },
+        data: {
+          ...(dto.invitedBy !== undefined ? { invitedBy: dto.invitedBy } : {}),
+          ...(dto.jobTitle !== undefined ? { jobTitle: dto.jobTitle } : {}),
+          ...(dto.company !== undefined ? { company: dto.company } : {}),
+        },
+      });
+    });
+
+    this.logger.log(
+      `Super admin ${adminId} bổ sung thông tin khách ${seatId} (${slug})`,
+    );
+    return this.checkInService.getAdminGuest(slug, seatId);
   }
 
   /**

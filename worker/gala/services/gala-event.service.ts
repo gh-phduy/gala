@@ -42,6 +42,8 @@ export interface GalaLayoutSeatDto {
   name: string;
   company: string;
   jobTitle: string;
+  /** "Khách mời của …"; Ban tổ chức chọn hiện công khai. */
+  invitedBy: string;
   actaCode: string;
   province: string;
   photoKey: string;
@@ -124,6 +126,7 @@ const SEAT_PUBLIC_SELECT = {
   name: true,
   company: true,
   jobTitle: true,
+  invitedBy: true,
   phone: true,
   actaCode: true,
   province: true,
@@ -547,6 +550,7 @@ export class GalaEventService {
         name: s.name,
         company: s.company,
         jobTitle: s.jobTitle,
+        invitedBy: s.invitedBy,
         actaCode: s.actaCode,
         province: s.province,
         photoKey: s.photoKey,

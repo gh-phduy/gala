@@ -11,6 +11,7 @@ import { normalizeVietnamesePhone } from '../../common/utils/vietnamese-phone.ut
 import {
   buildGalaGuestKey,
   buildTicketCode,
+  GALA_ADMIN_LETTER_SOURCE,
   GALA_GUEST_BOOKING_SOURCE,
   resolveGalaPhotoUrl,
   stripVietnameseDiacritics,
@@ -38,6 +39,8 @@ export interface GalaAdminGuestDto {
   phoneNumber: string;
   company: string;
   jobTitle: string;
+  /** "Khách mời của …" (người giới thiệu). */
+  invitedBy: string;
   province: string;
   photoUrl: string;
   ticketCode: string;
@@ -71,10 +74,13 @@ export class GalaCheckInService {
       seatNo: seat.seatNo,
       fullName: seat.name || seat.invitation?.fullName || 'Khách mời ACTA',
       actaCode: (seat.actaCode || seat.invitation?.code || '').toUpperCase(),
-      isExternalGuest: seat.invitation?.createdBy === GALA_GUEST_BOOKING_SOURCE,
+      isExternalGuest:
+        seat.invitation?.createdBy === GALA_GUEST_BOOKING_SOURCE ||
+        seat.invitation?.createdBy === GALA_ADMIN_LETTER_SOURCE,
       phoneNumber,
       company: seat.company || '',
       jobTitle: seat.jobTitle || '',
+      invitedBy: seat.invitedBy || '',
       province: seat.province || '',
       photoUrl: resolveGalaPhotoUrl(seat.photoKey),
       ticketCode: seat.invitation?.ticketCode || buildTicketCode(seat.id),

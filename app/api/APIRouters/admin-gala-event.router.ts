@@ -16,6 +16,10 @@ export const admin_gala_event = {
     `/admin/gala-events/${slug}/seat-sync/preview`,
   seatSyncApply: (slug: string) => `/admin/gala-events/${slug}/seat-sync/apply`,
   tableReps: (slug: string) => `/admin/gala-events/${slug}/table-reps`,
+  readLetter: (slug: string) => `/admin/gala-events/${slug}/letters/read`,
+  createGuest: (slug: string) => `/admin/gala-events/${slug}/guests/create`,
+  updateGuestInfo: (slug: string) =>
+    `/admin/gala-events/${slug}/guests/update-info`,
   guests: (slug: string) => `/admin/gala-events/${slug}/guests`,
   guest: (slug: string, seatId: string) =>
     `/admin/gala-events/${slug}/guests/${seatId}`,

@@ -79,3 +79,14 @@ async function prepareJpeg(file: File, options: JpegOptions): Promise<File> {
     bitmap.close();
   }
 }
+
+/** Ảnh thư mời gửi cho AI đọc: đủ nét để đọc chữ nhỏ, không quá nặng. */
+export function prepareLetterImage(file: File): Promise<File> {
+  return prepareJpeg(file, {
+    maxEdge: 2000,
+    minEdge: 300,
+    tooSmallMessage:
+      'Ảnh thư hơi nhỏ nên khó đọc chữ. Vui lòng chọn ảnh rõ hơn.',
+    fileName: 'thu-moi.jpg',
+  });
+}

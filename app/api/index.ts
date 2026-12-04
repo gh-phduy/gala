@@ -48,7 +48,10 @@ async function makeRequest<TData>(
       timeout: options?.timeout ?? 15_000,
       params: options?.params,
       headers: {
-        'Content-Type': 'application/json',
+        // FormData (ảnh thư mời, ảnh chân dung): để trình duyệt tự đặt boundary.
+        ...(options?.data instanceof FormData
+          ? {}
+          : { 'Content-Type': 'application/json' }),
         Authorization: `Bearer ${credentials.accessToken}`,
       },
       ...(method !== 'GET' && { data: options?.data ?? {} }),

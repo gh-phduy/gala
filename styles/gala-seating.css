@@ -1825,6 +1825,14 @@
   overflow-wrap: anywhere;
 }
 
+/* "Khách mời của …" dưới tên khách. */
+.st-invited-by {
+  font-size: 0.85rem;
+  font-style: italic;
+  font-weight: 600;
+  color: var(--dh-bronze);
+}
+
 .st-rep-more {
   margin-top: 4px;
   font-size: 0.82rem;

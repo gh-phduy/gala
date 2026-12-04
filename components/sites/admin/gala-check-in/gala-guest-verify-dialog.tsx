@@ -6,6 +6,7 @@ import {
   ArrowLeftRight,
   CheckCircle2,
   RotateCcw,
+  ScanText,
   Trash2,
   X,
 } from 'lucide-react';
@@ -29,6 +30,7 @@ import {
   maskGalaPhone,
 } from './gala-guest-display';
 import { GalaReleaseSeatDialog } from './gala-release-seat-dialog';
+import { GalaLetterDialog } from './gala-letter-dialog';
 
 /** Nút xác nhận nằm ở chân hộp thoại, ngoài thẻ form. */
 const FORM_ID = 'gala-verify-form';
@@ -95,13 +97,16 @@ function playSuccessChime(existingCtx?: AudioContext | null) {
 }
 
 export function GalaGuestVerifyDialog({
-  guest,
+  guest: initialGuest,
   lookupPhone,
   onClose,
   onConfirmed,
   canManageSeat,
   onChangeSeat,
 }: GalaGuestVerifyDialogProps) {
+  // Bổ sung từ thư mời trả về khách mới nhất; hiện luôn mà không cần mở lại.
+  const [guest, setGuest] = useState(initialGuest);
+  const [isAddingLetter, setIsAddingLetter] = useState(false);
   const [isReleasing, setIsReleasing] = useState(false);
   const [typedPhone, setTypedPhone] = useState('');
   const confirmMutation = useConfirmGalaCheckIn();
@@ -284,6 +289,38 @@ export function GalaGuestVerifyDialog({
             </div>
           </dl>
 
+          <section
+            aria-label='Thông tin thư mời'
+            className='flex items-center gap-3 rounded-xl border border-border px-3 py-2.5'
+          >
+            <div className='min-w-0 flex-1'>
+              <p className='text-sm text-muted-foreground'>Khách mời của</p>
+              <p
+                className={`text-base font-bold leading-snug ${
+                  guest.invitedBy ? '' : 'font-normal text-muted-foreground'
+                }`}
+              >
+                {guest.invitedBy || 'Chưa có'}
+              </p>
+              {(guest.jobTitle || guest.company) && (
+                <p className='truncate text-sm text-muted-foreground'>
+                  {[guest.jobTitle, guest.company].filter(Boolean).join(' · ')}
+                </p>
+              )}
+            </div>
+            {canManageSeat && (
+              <button
+                type='button'
+                onClick={() => setIsAddingLetter(true)}
+                disabled={isPending}
+                className='inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl border border-amber-400 px-3 text-sm font-semibold text-amber-950 hover:bg-amber-50 disabled:opacity-50 dark:text-amber-100 dark:hover:bg-amber-950'
+              >
+                <ScanText className='h-4 w-4' aria-hidden='true' />
+                {guest.invitedBy ? 'Sửa' : 'Bổ sung từ thư'}
+              </button>
+            )}
+          </section>
+
           {canManageSeat && (
             <section
               aria-labelledby='gala-manage-seat'
@@ -372,6 +409,13 @@ export function GalaGuestVerifyDialog({
             guest={guest}
             onClose={() => setIsReleasing(false)}
             onReleased={onClose}
+          />
+        )}
+        {isAddingLetter && (
+          <GalaLetterDialog
+            guest={guest}
+            onClose={() => setIsAddingLetter(false)}
+            onSaved={setGuest}
           />
         )}
       </DialogContent>

@@ -131,6 +131,11 @@ export function GalaManualLookupTab({
                       ? `số đuôi ${guest.phoneNumber.slice(-3)}`
                       : 'chưa có số'}
                   </span>
+                  {guest.invitedBy && (
+                    <span className='block truncate text-sm text-amber-800 dark:text-amber-300'>
+                      Khách mời của {guest.invitedBy}
+                    </span>
+                  )}
                   <span
                     className={`block text-sm font-bold ${
                       guest.checkedIn

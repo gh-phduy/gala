@@ -14,9 +14,13 @@ export const GALA_SOURCE_MAX_LENGTH = 2_000_000;
 export const GALA_GUEST_BOOKING_SOURCE = 'guest_booking';
 /** Super admin gán thành viên ACTA vào ghế từ trang soát vé. */
 export const GALA_ADMIN_ASSIGN_SOURCE = 'admin_assign';
+/** Super admin tạo chỗ cho khách ngoài ACTA từ ảnh thư mời. */
+export const GALA_ADMIN_LETTER_SOURCE = 'admin_letter';
 export const GALA_GUEST_TURNSTILE_ACTION = 'gala_guest_booking';
 /** Web đã thu ảnh về tối đa 1000px nên ảnh hợp lệ luôn nhỏ hơn nhiều. */
 export const GALA_GUEST_PHOTO_MAX_BYTES = 2 * 1024 * 1024;
+/** Ảnh thư mời gửi cho AI đọc (trang admin thu nhỏ trước khi gửi). */
+export const GALA_LETTER_MAX_BYTES = 6 * 1024 * 1024;
 /** Nhỏ hơn mức này thì người soát vé không nhìn rõ mặt để đối chiếu. */
 export const GALA_GUEST_PHOTO_MIN_EDGE = 240;
 /** Trong khoảng này, gửi lại đúng thông tin cũ sẽ nhận lại thiệp đã cấp. */
