@@ -2096,3 +2096,50 @@
     width: min(350px, 100%);
   }
 }
+
+/*
+ * Chi tiết bàn trên màn rộng: cột trái (đại diện + bàn tròn) đứng yên,
+ * chỉ danh sách khách cùng bàn cuộn bên trong.
+ */
+@media (min-width: 768px) {
+  .st-sheet-body:has(> .st-table-detail) {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .st-sheet-body > .st-table-detail {
+    flex: 1 1 auto;
+    grid-template-rows: minmax(0, 1fr);
+    align-items: stretch;
+    min-height: 0;
+  }
+
+  .st-table-side {
+    align-content: start;
+    min-height: 0;
+    overflow-y: auto;
+  }
+
+  /* Màn thấp: thu bàn tròn cho vừa, đại diện vẫn luôn thấy. */
+  .st-table-side .st-round {
+    width: min(400px, 100%, max(260px, calc(100dvh - 420px)));
+  }
+
+  .st-table-detail .st-guests {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .st-table-detail .st-guests > ul {
+    flex: 1 1 auto;
+    min-height: 0;
+    margin-right: -10px;
+    padding-right: 10px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+}
