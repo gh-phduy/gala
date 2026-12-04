@@ -832,6 +832,48 @@ export function GalaSeatingSection({
         >
           <div className='st-table-detail'>
             <div className='st-table-side'>
+              <section
+                className={`st-rep-card${activeRep ? '' : ' is-empty'}`}
+                aria-label='Đại diện bàn'
+              >
+                <p className='st-rep-head'>
+                  <Crown aria-hidden='true' />
+                  Đại diện bàn
+                </p>
+                {activeRep ? (
+                  <div className='st-rep-body'>
+                    {activeRepSeat ? (
+                      <GuestAvatar
+                        name={activeRep.name}
+                        photoUrl={activeRepSeat.photoUrl}
+                      />
+                    ) : (
+                      <span className='st-rep-icon' aria-hidden='true'>
+                        <Crown />
+                      </span>
+                    )}
+                    <div className='st-rep-text'>
+                      <strong>{activeRep.name}</strong>
+                      {activeRep.jobTitle && <span>{activeRep.jobTitle}</span>}
+                      {activeRep.company && <small>{activeRep.company}</small>}
+                    </div>
+                    {activeRepSeat && (
+                      <button
+                        type='button'
+                        className='st-rep-seat'
+                        onClick={() => setActiveSeatId(activeRepSeat.id)}
+                        aria-label={`Xem ghế ${activeRepSeat.no} của đại diện bàn`}
+                      >
+                        Ghế {activeRepSeat.no}
+                      </button>
+                    )}
+                  </div>
+                ) : (
+                  <p className='st-rep-empty'>
+                    Ban tổ chức sẽ cập nhật người đại diện của bàn này.
+                  </p>
+                )}
+              </section>
               <div className='st-round'>
                 <div
                   className='st-round-rim'
@@ -894,49 +936,6 @@ export function GalaSeatingSection({
                   );
                 })}
               </div>
-
-              <section
-                className={`st-rep-card${activeRep ? '' : ' is-empty'}`}
-                aria-label='Đại diện bàn'
-              >
-                <p className='st-rep-head'>
-                  <Crown aria-hidden='true' />
-                  Đại diện bàn
-                </p>
-                {activeRep ? (
-                  <div className='st-rep-body'>
-                    {activeRepSeat ? (
-                      <GuestAvatar
-                        name={activeRep.name}
-                        photoUrl={activeRepSeat.photoUrl}
-                      />
-                    ) : (
-                      <span className='st-rep-icon' aria-hidden='true'>
-                        <Crown />
-                      </span>
-                    )}
-                    <div className='st-rep-text'>
-                      <strong>{activeRep.name}</strong>
-                      {activeRep.jobTitle && <span>{activeRep.jobTitle}</span>}
-                      {activeRep.company && <small>{activeRep.company}</small>}
-                    </div>
-                    {activeRepSeat && (
-                      <button
-                        type='button'
-                        className='st-rep-seat'
-                        onClick={() => setActiveSeatId(activeRepSeat.id)}
-                        aria-label={`Xem ghế ${activeRepSeat.no} của đại diện bàn`}
-                      >
-                        Ghế {activeRepSeat.no}
-                      </button>
-                    )}
-                  </div>
-                ) : (
-                  <p className='st-rep-empty'>
-                    Ban tổ chức sẽ cập nhật người đại diện của bàn này.
-                  </p>
-                )}
-              </section>
             </div>
 
             <div className='st-guests'>
