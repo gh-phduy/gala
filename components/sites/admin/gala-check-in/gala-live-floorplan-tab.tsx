@@ -16,6 +16,7 @@ import type {
   GalaSeatTarget,
 } from '@/types/admin/gala-check-in.type';
 import { GalaFilterButtons } from './gala-filter-buttons';
+import { galaTableGridCell } from '@/lib/gala-venue';
 import { GalaTableRepDialog } from './gala-table-rep-dialog';
 import { GalaTableSheet } from './gala-table-sheet';
 
@@ -251,13 +252,43 @@ export function GalaLiveFloorplanTab({
           })}
         </div>
       ) : (
-        <div className='grid grid-cols-3 gap-3 xl:grid-cols-5'>
+        // Xếp thẻ bàn giống mặt bằng sảnh: 6 dãy, lối đi giữa dãy 3 và 4, dãy 2
+        // và 5 lùi nửa bàn. Mỗi bàn chiếm 2 nửa hàng nên dãy lùi lệch nửa thẻ.
+        <div
+          className='grid gap-x-2.5 gap-y-1.5'
+          style={{
+            gridTemplateColumns:
+              'repeat(3, minmax(0, 1fr)) 28px repeat(3, minmax(0, 1fr))',
+          }}
+        >
+          <span
+            aria-hidden='true'
+            className='flex items-start justify-center rounded-full bg-muted/50 pt-3 text-[11px] font-semibold uppercase tracking-widest text-muted-foreground [writing-mode:vertical-rl]'
+            style={{
+              gridColumn: 4,
+              // Hết hàng bàn cuối: hàng cuối (nửa hàng) + 2 nửa hàng của thẻ.
+              gridRow: `1 / span ${Math.max(
+                2,
+                ...tables.map((t) => {
+                  const c = galaTableGridCell(t.no);
+                  return c.row * 2 + (c.staggered ? 3 : 2);
+                }),
+              )}`,
+            }}
+          >
+            Lối đi
+          </span>
           {visibleTables.map((table) => {
             const { taken, present } = countSeats(table);
+            const cell = galaTableGridCell(table.no);
             return (
               <div
                 key={table.no}
-                className='rounded-xl border border-border bg-background p-3'
+                className='rounded-xl border border-border bg-background p-2.5'
+                style={{
+                  gridColumn: cell.col < 3 ? cell.col + 1 : cell.col + 2,
+                  gridRow: `${cell.row * 2 + (cell.staggered ? 2 : 1)} / span 2`,
+                }}
               >
                 <div className='mb-2.5 flex items-center justify-between text-sm'>
                   <span className='font-bold'>

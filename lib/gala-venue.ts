@@ -361,3 +361,21 @@ export const GALA_FIXTURES: GalaFixture[] = [
     circle('cocktail', 962.8, y + 8.2, 16.3),
   ),
 ];
+
+/**
+ * Ô của bàn trên lưới 6 dãy (đếm từ 0): `row` là hàng của bàn, `staggered` là
+ * dãy lùi nửa bàn. Trang quản lý dùng để xếp thẻ bàn giống mặt bằng.
+ */
+export function galaTableGridCell(tableNo: number): {
+  col: number;
+  row: number;
+  staggered: boolean;
+} {
+  const index = Math.max(0, tableNo - 1);
+  const col = index % GALA_TABLE_COLUMNS;
+  return {
+    col,
+    row: Math.floor(index / GALA_TABLE_COLUMNS),
+    staggered: STAGGERED_COLUMNS.has(col),
+  };
+}
