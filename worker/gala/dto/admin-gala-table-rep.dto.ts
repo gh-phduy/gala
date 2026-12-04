@@ -81,4 +81,14 @@ export class SaveGalaTableRepDto {
     message: 'Mã ghế không hợp lệ (định dạng T01-S01).',
   })
   seatId?: string;
+
+  /**
+   * Ghế trống trong bàn giữ cho người đại diện (mã ghế, ngăn bằng dấu phẩy).
+   * Gửi thì đây là toàn bộ ghế giữ của bàn: ghế trống khác thôi giữ. Không gửi
+   * thì không đổi ghế giữ.
+   */
+  @IsOptional()
+  @IsString()
+  @MaxLength(400)
+  heldSeatIds?: string;
 }

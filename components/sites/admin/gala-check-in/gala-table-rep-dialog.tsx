@@ -195,6 +195,19 @@ export function GalaTableRepDialog({
 
   const busy = saveRep.isPending;
 
+  // Ghế giữ cho người đại diện: bắt đầu từ các ghế trống đang giữ của bàn.
+  const freeSeatIds = table.seats
+    .filter((seat) => !seat.registered)
+    .map((seat) => seat.id);
+  const [heldIds, setHeldIds] = useState<Set<string>>(
+    () =>
+      new Set(
+        table.seats
+          .filter((seat) => !seat.registered && seat.heldFor)
+          .map((seat) => seat.id),
+      ),
+  );
+
   // Khách đã đặt chỗ ở mọi bàn, khớp mã VN hoặc tên.
   const allGuests = useMemo(
     () => tables.flatMap((t) => t.seats.filter((seat) => seat.registered)),
@@ -308,6 +321,7 @@ export function GalaTableRepDialog({
         company: form.company,
         phone: form.phone,
         note: form.note,
+        heldSeatIds: clear ? '' : [...heldIds].join(','),
         ...(!clear && person?.kind === 'seat' ? { seatId: person.seatId } : {}),
         ...(!clear && person?.kind === 'member'
           ? { userId: person.userId }
@@ -324,7 +338,9 @@ export function GalaTableRepDialog({
       toast.success(
         clear
           ? `Đã xóa đại diện ${tableLabel}.`
-          : `Đã lưu đại diện ${tableLabel}: ${name}.`,
+          : `Đã lưu đại diện ${tableLabel}: ${name}${
+              heldIds.size ? `, giữ ${heldIds.size} ghế` : ''
+            }.`,
       );
       onClose();
     } catch (err: unknown) {
@@ -604,6 +620,82 @@ export function GalaTableRepDialog({
               className={`${INPUT} h-auto min-h-[72px] py-3`}
             />
           </Field>
+
+          <fieldset className='grid gap-2 rounded-xl border border-border p-3'>
+            <legend className='px-1 text-sm font-semibold'>
+              Giữ ghế cho người đại diện
+              <span className='font-normal text-muted-foreground'>
+                {' '}
+                · {heldIds.size} ghế
+              </span>
+            </legend>
+            <p className='text-xs text-muted-foreground'>
+              Ghế giữ chưa cần tên khách. Sau này điền khách vào ghế (thêm người
+              hoặc nhập từ thư mời), &quot;Khách mời của&quot; tự là người đại
+              diện.
+            </p>
+            <div className='grid grid-cols-5 gap-1.5'>
+              {table.seats.map((seat) => {
+                const on = heldIds.has(seat.id);
+                const label = seat.registered
+                  ? `Ghế ${seat.no}: ${seat.name}`
+                  : on
+                    ? `Ghế ${seat.no}: đang giữ`
+                    : `Ghế ${seat.no}: trống`;
+                return (
+                  <button
+                    key={seat.id}
+                    type='button'
+                    disabled={seat.registered || busy}
+                    aria-pressed={on}
+                    title={label}
+                    aria-label={label}
+                    onClick={() =>
+                      setHeldIds((prev) => {
+                        const next = new Set(prev);
+                        if (next.has(seat.id)) next.delete(seat.id);
+                        else next.add(seat.id);
+                        return next;
+                      })
+                    }
+                    className={`flex h-11 items-center justify-center rounded-lg text-sm font-bold tabular-nums transition ${
+                      seat.registered
+                        ? 'bg-amber-300 text-amber-950 opacity-60'
+                        : on
+                          ? 'bg-violet-700 text-white ring-2 ring-violet-300'
+                          : 'border border-dashed border-muted-foreground/60 text-muted-foreground hover:border-violet-600'
+                    }`}
+                  >
+                    {seat.no}
+                  </button>
+                );
+              })}
+            </div>
+            <div className='flex flex-wrap gap-2 text-sm'>
+              <button
+                type='button'
+                disabled={busy || freeSeatIds.length === 0}
+                onClick={() => setHeldIds(new Set(freeSeatIds))}
+                className='rounded-full border border-violet-600 px-3 py-1.5 font-semibold text-violet-800 hover:bg-violet-50 disabled:opacity-50 dark:text-violet-200 dark:hover:bg-violet-950'
+              >
+                Giữ tất cả {freeSeatIds.length} ghế trống
+              </button>
+              {heldIds.size > 0 && (
+                <button
+                  type='button'
+                  disabled={busy}
+                  onClick={() => setHeldIds(new Set())}
+                  className='rounded-full border border-border px-3 py-1.5 font-semibold hover:bg-muted'
+                >
+                  Bỏ giữ hết
+                </button>
+              )}
+              <span className='inline-flex items-center gap-1.5 text-xs text-muted-foreground'>
+                <span className='h-3 w-3 rounded bg-amber-300' /> có khách
+                <span className='ml-2 h-3 w-3 rounded bg-violet-700' /> giữ
+              </span>
+            </div>
+          </fieldset>
 
           {rep && (
             <p className='text-xs text-muted-foreground'>

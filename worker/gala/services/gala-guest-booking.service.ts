@@ -173,6 +173,10 @@ export class GalaGuestBookingService {
       if (issued) return issued;
 
       const invitationSlug = buildInvitationSlug(fullName, '', seatId);
+      const target = await tx.galaEventSeat.findFirst({
+        where: { id: seatId, eventId: event.id },
+        select: { heldFor: true },
+      });
       // Ghi có điều kiện: hai khách chọn cùng ghế thì chỉ một người giữ được.
       const claimed = await tx.galaEventSeat.updateMany({
         where: { id: seatId, eventId: event.id, registered: false },
@@ -183,7 +187,9 @@ export class GalaGuestBookingService {
           photoKey: photoUrl,
           jobTitle: extra.jobTitle,
           company: extra.company,
-          invitedBy: extra.invitedBy,
+          // Ghế đang giữ cho người đại diện: mặc định là khách mời của người đó.
+          invitedBy: extra.invitedBy || target?.heldFor || '',
+          heldFor: '',
           invitationSlug,
           registeredAt: new Date(),
         },

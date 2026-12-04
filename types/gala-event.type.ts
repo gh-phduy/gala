@@ -24,6 +24,8 @@ export interface GalaLayoutSeat {
   jobTitle: string;
   /** "Khách mời của …". */
   invitedBy?: string;
+  /** Ghế trống đang giữ cho người đại diện này. */
+  heldFor?: string;
   actaCode: string;
   province: string;
   photoKey: string;

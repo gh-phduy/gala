@@ -954,6 +954,25 @@
   color: #fff;
 }
 
+/* Ghế Ban tổ chức giữ cho khách của người đại diện. */
+.st-mini-seat.is-held,
+.st-round-seat.is-held {
+  border-style: dashed;
+  border-color: var(--dh-navy);
+  background: #dfe5f5;
+  color: var(--dh-navy);
+}
+
+.st-held-note {
+  margin: 0 0 8px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #e8ecf8;
+  color: var(--dh-navy);
+  font-size: 0.95rem;
+  text-align: center;
+}
+
 /* Ghế đại diện bàn: viền xanh đậm cùng màu chữ hội trường. */
 .st-mini-seat.is-rep {
   z-index: 2;

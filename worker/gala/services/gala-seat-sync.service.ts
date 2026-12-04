@@ -326,7 +326,7 @@ export class GalaSeatSyncService {
     for (const { seatId, data } of plan.newGuests) {
       const claimed = await tx.galaEventSeat.updateMany({
         where: { id: seatId, eventId, registered: false },
-        data: { ...data, registered: true, registeredAt },
+        data: { ...data, registered: true, registeredAt, heldFor: '' },
       });
       if (claimed.count !== 1) throw new ConflictException(STALE_MESSAGE);
     }

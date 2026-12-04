@@ -34,18 +34,25 @@ type TableFilter = 'all' | 'pending' | 'free' | 'no-rep';
 function countSeats(table: GalaPublicLayoutTable) {
   const taken = table.seats.filter((seat) => seat.registered);
   const present = taken.filter((seat) => seat.checkedIn).length;
+  // Ghế giữ cho người đại diện chưa có khách: không tính là ghế trống.
+  const held = table.seats.filter(
+    (seat) => !seat.registered && seat.heldFor,
+  ).length;
   return {
     taken: taken.length,
     present,
     pending: taken.length - present,
-    free: table.seats.length - taken.length,
+    held,
+    free: table.seats.length - taken.length - held,
   };
 }
 
 /** Màu theo trạng thái, dùng chung cho sơ đồ, chấm nhỏ và chú thích. */
 function seatTone(seat: GalaPublicLayoutSeat): string {
   if (!seat.registered)
-    return 'border border-muted-foreground/50 bg-background';
+    return seat.heldFor
+      ? 'bg-violet-500'
+      : 'border border-muted-foreground/50 bg-background';
   return seat.checkedIn ? 'bg-emerald-600' : 'bg-amber-300';
 }
 
@@ -165,6 +172,7 @@ export function GalaLiveFloorplanTab({
             },
             { label: 'Chưa đến', tone: 'bg-amber-300' },
             { label: 'Đã có mặt', tone: 'bg-emerald-600' },
+            { label: 'Đang giữ', tone: 'bg-violet-500' },
           ].map((item) => (
             <li key={item.label} className='inline-flex items-center gap-1.5'>
               <span className={`h-3.5 w-3.5 rounded-full ${item.tone}`} />
@@ -312,8 +320,11 @@ export function GalaLiveFloorplanTab({
                     const isPresent = seat.registered && seat.checkedIn;
                     const isMovingSeat = seat.id === movingGuest?.seatId;
                     const isRepSeat = seat.id === table.rep?.seatId;
+                    const isHeld = !seat.registered && Boolean(seat.heldFor);
                     const label = !seat.registered
-                      ? `Bàn ${table.no}, ghế ${seat.no}: trống${
+                      ? `Bàn ${table.no}, ghế ${seat.no}: ${
+                          isHeld ? `giữ cho ${seat.heldFor}` : 'trống'
+                        }${
                           onAssignSeat && !movingGuest
                             ? '. Bấm để thêm thành viên'
                             : ''
@@ -338,11 +349,13 @@ export function GalaLiveFloorplanTab({
                             ? 'bg-emerald-600 text-white hover:bg-emerald-700'
                             : seat.registered
                               ? 'bg-amber-300 text-amber-950 hover:bg-amber-400'
-                              : movingGuest
-                                ? 'border-2 border-dashed border-sky-600 bg-sky-50 text-sky-900 hover:bg-sky-200 dark:bg-sky-950 dark:text-sky-100 dark:hover:bg-sky-900'
-                                : onAssignSeat
-                                  ? 'border border-dashed border-muted-foreground/60 text-muted-foreground hover:border-emerald-600 hover:bg-emerald-50 hover:text-emerald-900 dark:hover:bg-emerald-950 dark:hover:text-emerald-100'
-                                  : 'border border-border text-muted-foreground'
+                              : isHeld && !movingGuest
+                                ? 'bg-violet-100 text-violet-900 ring-1 ring-violet-400 hover:bg-violet-200 dark:bg-violet-950 dark:text-violet-100'
+                                : movingGuest
+                                  ? 'border-2 border-dashed border-sky-600 bg-sky-50 text-sky-900 hover:bg-sky-200 dark:bg-sky-950 dark:text-sky-100 dark:hover:bg-sky-900'
+                                  : onAssignSeat
+                                    ? 'border border-dashed border-muted-foreground/60 text-muted-foreground hover:border-emerald-600 hover:bg-emerald-50 hover:text-emerald-900 dark:hover:bg-emerald-950 dark:hover:text-emerald-100'
+                                    : 'border border-border text-muted-foreground'
                         }${isMovingSeat ? ' ring-4 ring-sky-600' : ''}`}
                       >
                         {seat.no}

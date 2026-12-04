@@ -44,6 +44,7 @@ const EMPTY_SEAT = {
   jobTitle: '',
   companyDesc: '',
   invitedBy: '',
+  heldFor: '',
   phone: '',
   email: '',
   actaCode: '',
@@ -68,6 +69,7 @@ function pickGuest(seat: GalaEventSeat): SeatGuest {
     jobTitle: seat.jobTitle,
     companyDesc: seat.companyDesc,
     invitedBy: seat.invitedBy,
+    heldFor: seat.heldFor,
     phone: seat.phone,
     email: seat.email,
     actaCode: seat.actaCode,
@@ -424,6 +426,8 @@ export class GalaSeatAdminService {
           data: {
             ...EMPTY_SEAT,
             registered: true,
+            // Ghế đang giữ cho người đại diện: khách vào là khách mời của người đó.
+            invitedBy: seat.heldFor,
             userId: user.id,
             name: fields.name,
             company: fields.company,

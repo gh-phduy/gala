@@ -108,7 +108,7 @@ function seatStateClass(
   mySeatIds: ReadonlySet<string>,
 ): string {
   const isMine = mySeatIds.has(seat.id);
-  if (!isMine && !seat.registered) return '';
+  if (!isMine && !seat.registered) return seat.heldFor ? ' is-held' : '';
   return ` is-taken${seat.checkedIn ? ' is-checked-in' : ''}${isMine ? ' is-mine' : ''}`;
 }
 
@@ -618,7 +618,7 @@ export function GalaSeatingSection({
 
                 {layout.tables.map((table) => {
                   const free = table.seats.filter(
-                    (seat) => !seat.registered,
+                    (seat) => !seat.registered && !seat.heldFor,
                   ).length;
                   const isFull = table.seats.length > 0 && free === 0;
                   const isMyTable = table.seats.some((seat) =>
@@ -657,7 +657,9 @@ export function GalaSeatingSection({
                           const isRep = seat.id === table.rep?.seatId;
                           const label = seat.registered
                             ? `Bàn ${pad2(table.no)} · Ghế ${seat.no}: ${seat.name}${isRep ? ' · Đại diện bàn' : ''}${seat.checkedIn ? ' (đã có mặt)' : ''}`
-                            : `Bàn ${pad2(table.no)} · Ghế ${seat.no}, còn trống`;
+                            : seat.heldFor
+                              ? `Bàn ${pad2(table.no)} · Ghế ${seat.no}: giữ cho khách của ${seat.heldFor}`
+                              : `Bàn ${pad2(table.no)} · Ghế ${seat.no}, còn trống`;
                           return (
                             <button
                               key={seat.id}
@@ -744,7 +746,7 @@ export function GalaSeatingSection({
           subtitle={
             activeTableTaken.length === activeTable.seats.length
               ? 'Bàn đã đầy'
-              : `Còn ${activeTable.seats.length - activeTableTaken.length} ghế trống`
+              : `Còn ${activeTable.seats.filter((seat) => !seat.registered && !seat.heldFor).length} ghế trống`
           }
           onClose={() => setActiveTableNo(null)}
         >
@@ -926,7 +928,13 @@ export function GalaSeatingSection({
 
       {activeSeatEntry && (
         <GalaSheet
-          title={isActiveSeatOpen ? 'Ghế còn trống' : 'Thông tin chỗ ngồi'}
+          title={
+            isActiveSeatOpen
+              ? activeSeatEntry.seat.heldFor
+                ? 'Ghế đã giữ'
+                : 'Ghế còn trống'
+              : 'Thông tin chỗ ngồi'
+          }
           backLabel={`Về Bàn ${pad2(activeSeatEntry.table.no)}`}
           onBack={() => {
             setActiveTableNo(activeSeatEntry.table.no);
@@ -1006,6 +1014,12 @@ export function GalaSeatingSection({
             </div>
           ) : (
             <div className='st-card'>
+              {activeSeatEntry.seat.heldFor && (
+                <p className='st-held-note'>
+                  Ghế đã được Ban tổ chức giữ cho khách của{' '}
+                  <strong>{activeSeatEntry.seat.heldFor}</strong>.
+                </p>
+              )}
               <p className='st-hint'>
                 Chỗ ngồi tại Đại hội do Ban tổ chức sắp xếp theo danh sách khách
                 mời. Cần xếp hoặc đổi chỗ, Quý vị vui lòng nhắn Zalo Ban tổ chức{' '}

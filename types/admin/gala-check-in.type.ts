@@ -183,6 +183,8 @@ export interface GalaPublicLayoutSeat {
   company?: string;
   jobTitle?: string;
   invitedBy?: string;
+  /** Ghế trống đang giữ cho người đại diện này. */
+  heldFor?: string;
 }
 
 /** Các ô AI đọc được trên ảnh thư mời; ô không có trên thư thì rỗng. */
@@ -243,6 +245,8 @@ export interface SaveGalaTableRepPayload {
   /** Thành viên ACTA tìm theo mã VN. */
   userId?: string;
   actaCode?: string;
+  /** Toàn bộ ghế trống giữ cho đại diện, ngăn bằng dấu phẩy; không gửi thì không đổi. */
+  heldSeatIds?: string;
 }
 
 export interface GalaPublicLayoutResponse {

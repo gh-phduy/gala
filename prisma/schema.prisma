@@ -61,6 +61,8 @@ model GalaEventSeat {
   companyDesc    String    @default("") @db.VarChar(500)
   /// "Khách mời của …" (người giới thiệu), đọc từ thư mời hoặc admin điền (supabase/0005).
   invitedBy      String    @default("") @db.VarChar(160)
+  /// Ghế trống đang giữ cho người đại diện này (supabase/0006); có khách thì xóa.
+  heldFor        String    @default("") @db.VarChar(160)
   phone          String    @default("") @db.VarChar(30)
   email          String    @default("") @db.VarChar(160)
   actaCode       String    @default("") @db.VarChar(30)

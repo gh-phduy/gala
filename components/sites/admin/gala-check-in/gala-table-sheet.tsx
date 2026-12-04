@@ -237,7 +237,11 @@ function SeatRow({
             seat.registered ? 'font-bold' : 'text-muted-foreground'
           }`}
         >
-          {seat.registered ? seat.name : 'Ghế trống'}
+          {seat.registered
+            ? seat.name
+            : seat.heldFor
+              ? `Giữ cho ${seat.heldFor}`
+              : 'Ghế trống'}
         </span>
         {isRep && (
           <span className='mt-0.5 inline-flex items-center gap-1 rounded-full bg-violet-100 px-2 py-0.5 text-xs font-bold text-violet-800 dark:bg-violet-950 dark:text-violet-200'>

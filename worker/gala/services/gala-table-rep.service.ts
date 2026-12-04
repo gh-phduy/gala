@@ -43,6 +43,7 @@ function toAdmin(rep: GalaEventTableRep): GalaAdminTableRepDto {
 }
 
 /** Mỗi bàn tối đa một đại diện. Quyền Super admin kiểm ở controller. */
+// Ghế giữ: ghế trống mang tên người đại diện (heldFor), có khách vào thì xóa.
 @Injectable()
 export class GalaTableRepService {
   private readonly logger = new Logger(GalaTableRepService.name);
@@ -51,6 +52,38 @@ export class GalaTableRepService {
     private readonly prisma: PrismaService,
     private readonly galaEventService: GalaEventService,
   ) {}
+
+  /**
+   * Đặt đúng tập ghế giữ của bàn: ghế trống trong danh sách giữ cho `name`,
+   * ghế trống khác của bàn thôi giữ. Ghế đã có khách bỏ qua.
+   */
+  private async holdSeats(
+    eventId: string,
+    tableNo: number,
+    name: string,
+    heldSeatIds: string,
+  ): Promise<void> {
+    const ids = heldSeatIds
+      .split(',')
+      .map((id) => id.trim().toUpperCase())
+      .filter(Boolean);
+    const holder = name.slice(0, 160);
+    await this.prisma.$transaction([
+      this.prisma.galaEventSeat.updateMany({
+        where: {
+          eventId,
+          tableNo,
+          registered: false,
+          id: { notIn: ids.length ? ids : ['-'] },
+        },
+        data: { heldFor: '' },
+      }),
+      this.prisma.galaEventSeat.updateMany({
+        where: { eventId, tableNo, registered: false, id: { in: ids } },
+        data: { heldFor: holder },
+      }),
+    ]);
+  }
 
   async listReps(slug: string): Promise<{ reps: GalaAdminTableRepDto[] }> {
     const event = await this.galaEventService.findEventOrThrow(slug);
@@ -81,9 +114,16 @@ export class GalaTableRepService {
     };
 
     if (!dto.name) {
-      await this.prisma.galaEventTableRep.deleteMany({
-        where: { eventId: event.id, tableNo: dto.tableNo },
-      });
+      await this.prisma.$transaction([
+        this.prisma.galaEventTableRep.deleteMany({
+          where: { eventId: event.id, tableNo: dto.tableNo },
+        }),
+        // Không còn đại diện thì thôi giữ ghế của bàn.
+        this.prisma.galaEventSeat.updateMany({
+          where: { eventId: event.id, tableNo: dto.tableNo, registered: false },
+          data: { heldFor: '' },
+        }),
+      ]);
       this.logger.log(
         `Super admin ${admin.id} xóa đại diện ${tableLabel} (${slug})`,
       );
@@ -165,6 +205,20 @@ export class GalaTableRepService {
       create: { eventId: event.id, tableNo: dto.tableNo, ...data },
       update: data,
     });
+    if (dto.heldSeatIds !== undefined) {
+      await this.holdSeats(event.id, dto.tableNo, dto.name, dto.heldSeatIds);
+    } else {
+      // Đổi tên đại diện: ghế đang giữ theo tên mới.
+      await this.prisma.galaEventSeat.updateMany({
+        where: {
+          eventId: event.id,
+          tableNo: dto.tableNo,
+          registered: false,
+          heldFor: { not: '' },
+        },
+        data: { heldFor: dto.name.slice(0, 160) },
+      });
+    }
     this.logger.log(
       `Super admin ${admin.id} lưu đại diện ${tableLabel} (${slug})`,
     );

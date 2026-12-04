@@ -613,6 +613,7 @@ export function GalaLetterDialog({
                     {freeSeats.map((s) => (
                       <option key={s.id} value={s.id}>
                         Ghế {s.no}
+                        {s.heldFor ? ` · giữ cho ${s.heldFor}` : ''}
                       </option>
                     ))}
                   </select>
