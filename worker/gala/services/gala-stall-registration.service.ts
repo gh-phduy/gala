@@ -42,8 +42,11 @@ export class GalaStallRegistrationService {
     dto: RegisterGalaStallDto,
     files: Express.Multer.File[],
     userId?: string,
+    /** Super admin thêm doanh nghiệp ở /admin: ảnh sản phẩm bổ sung sau cũng được. */
+    options: { byAdminId?: string } = {},
   ): Promise<{ stallId: string; code: string }> {
-    const images = this.readImages(files);
+    const images =
+      options.byAdminId && files.length === 0 ? [] : this.readImages(files);
     const event = await this.galaEventService.findEventOrThrow(slug);
     const stallId = dto.stallId.trim().toUpperCase();
     const owner = { phone: dto.phoneNumber, userId: userId ?? null };
@@ -97,7 +100,13 @@ export class GalaStallRegistrationService {
     }
 
     this.logger.log(
-      `Gian ${code} (${slug}) được đăng ký${owner.userId ? ` bởi tài khoản ${owner.userId}` : ''}`,
+      `Gian ${code} (${slug}) được đăng ký${
+        options.byAdminId
+          ? ` bởi Super admin ${options.byAdminId}`
+          : owner.userId
+            ? ` bởi tài khoản ${owner.userId}`
+            : ''
+      }`,
     );
     return { stallId, code };
   }

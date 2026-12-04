@@ -147,6 +147,17 @@ export function useChangeGalaStall(slug: string = GALA_DEFAULT_SLUG) {
   });
 }
 
+export function useAdminRegisterGalaStall(slug: string = GALA_DEFAULT_SLUG) {
+  const { api } = useAdminGalaApi();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (form: FormData) => api.registerStall(form, slug),
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: galaCheckInKeys.all });
+    },
+  });
+}
+
 export function useReleaseGalaStall(slug: string = GALA_DEFAULT_SLUG) {
   const { api } = useAdminGalaApi();
   const queryClient = useQueryClient();

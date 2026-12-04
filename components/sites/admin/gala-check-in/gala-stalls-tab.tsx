@@ -6,6 +6,7 @@ import { useAdminGalaStalls } from '@/hooks/queries/admin/gala-check-in/gala-che
 import type { GalaAdminStall } from '@/types/admin/gala-check-in.type';
 import { GalaFilterButtons } from './gala-filter-buttons';
 import { GalaStallDetailDialog } from './gala-stall-detail-dialog';
+import { GalaStallRegisterDialog } from './gala-stall-register-dialog';
 import { galaStallSideLabel } from './gala-stall-side';
 
 type StallFilter = 'all' | 'registered' | 'free';
@@ -138,6 +139,7 @@ export function GalaStallsTab({ canManage }: { canManage: boolean }) {
                   <li key={stall.stallId}>
                     <StallRow
                       stall={stall}
+                      canAdd={canManage}
                       onOpen={() => setOpenId(stall.stallId)}
                     />
                   </li>
@@ -148,7 +150,15 @@ export function GalaStallsTab({ canManage }: { canManage: boolean }) {
         })
       )}
 
-      {open && (
+      {open && !open.registered && canManage && (
+        <GalaStallRegisterDialog
+          key={open.stallId}
+          stall={open}
+          onClose={() => setOpenId(null)}
+        />
+      )}
+
+      {open?.registered && (
         <GalaStallDetailDialog
           key={open.stallId}
           stall={open}
@@ -163,17 +173,24 @@ export function GalaStallsTab({ canManage }: { canManage: boolean }) {
 
 function StallRow({
   stall,
+  canAdd,
   onOpen,
 }: {
   stall: GalaAdminStall;
+  /** Super admin: gian trống bấm được để thêm doanh nghiệp. */
+  canAdd: boolean;
   onOpen: () => void;
 }) {
   return (
     <button
       type='button'
       onClick={onOpen}
-      disabled={!stall.registered}
-      className='flex min-h-[72px] w-full items-center gap-3 rounded-xl border border-border bg-background px-3 py-2.5 text-left transition enabled:hover:bg-muted'
+      disabled={!stall.registered && !canAdd}
+      className={`group flex min-h-[72px] w-full items-center gap-3 rounded-xl border bg-background px-3 py-2.5 text-left transition enabled:hover:bg-muted ${
+        !stall.registered && canAdd
+          ? 'border-dashed border-border enabled:hover:border-amber-400'
+          : 'border-border'
+      }`}
     >
       <span
         className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-lg text-base font-bold tabular-nums ${
@@ -200,6 +217,11 @@ function StallRow({
         >
           {stall.registered ? stall.company : 'Còn trống'}
         </span>
+        {!stall.registered && canAdd && (
+          <span className='block text-sm font-semibold text-amber-700 group-hover:text-amber-600 dark:text-amber-300'>
+            + Thêm doanh nghiệp
+          </span>
+        )}
         {stall.registered && (
           <span className='block truncate text-sm text-muted-foreground'>
             {[stall.contactName, stall.phone].filter(Boolean).join(' · ') ||

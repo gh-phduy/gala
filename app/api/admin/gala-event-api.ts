@@ -134,6 +134,19 @@ export class AdminGalaEventApi {
     return res.data;
   }
 
+  /** Chỉ Super admin. Thêm doanh nghiệp vào gian trống; ảnh sản phẩm tùy chọn. */
+  async registerStall(
+    form: FormData,
+    slug: string = GALA_DEFAULT_SLUG,
+  ): Promise<{ stallId: string; code: string }> {
+    const res = await api.post<{ stallId: string; code: string }>(
+      APIRouters.admin_gala_event.registerStall(slug),
+      // Máy chủ còn phải lưu tối đa 8 ảnh.
+      { data: form, ...this.tokens, timeout: 90_000 },
+    );
+    return res.data;
+  }
+
   /** Chỉ Super admin; gian trống lại để doanh nghiệp khác đăng ký. */
   async releaseStall(
     payload: ReleaseGalaStallPayload,

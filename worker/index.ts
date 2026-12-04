@@ -323,6 +323,20 @@ const routes: Array<[string, string, Handler]> = [
     const dto = await validateDto(ChangeGalaStallDto, await readJson(ctx.request));
     return ctx.services.stallAdmin.changeStall(ctx.params.slug, admin.id, dto);
   }],
+  // Super admin thêm doanh nghiệp vào gian trống (ảnh sản phẩm không bắt buộc).
+  ['POST', `${ADMIN}/:slug/stalls/register`, async (ctx) => {
+    const { admin } = await requireSuperAdmin(ctx);
+    const form = await readForm(ctx.request);
+    const images = await readFiles(form, 'images', GALA_STALL_IMAGE_MAX_BYTES, GALA_STALL_MAX_IMAGES);
+    const dto = await validateDto(RegisterGalaStallDto, formFields(form));
+    return ctx.services.stallRegistration.registerStall(
+      ctx.params.slug,
+      dto,
+      images,
+      undefined,
+      { byAdminId: admin.id },
+    );
+  }],
   ['POST', `${ADMIN}/:slug/stalls/release`, async (ctx) => {
     const { admin } = await requireSuperAdmin(ctx);
     const dto = await validateDto(ReleaseGalaStallDto, await readJson(ctx.request));

@@ -9,6 +9,7 @@ export const admin_gala_event = {
     `/admin/gala-events/${slug}/invitation-enabled`,
   stalls: (slug: string) => `/admin/gala-events/${slug}/stalls`,
   changeStall: (slug: string) => `/admin/gala-events/${slug}/stalls/change`,
+  registerStall: (slug: string) => `/admin/gala-events/${slug}/stalls/register`,
   releaseStall: (slug: string) => `/admin/gala-events/${slug}/stalls/release`,
   memberSearch: (slug: string) => `/admin/gala-events/${slug}/member-search`,
   assignMember: (slug: string) => `/admin/gala-events/${slug}/assign-member`,
