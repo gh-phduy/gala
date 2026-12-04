@@ -1,20 +1,23 @@
-import { Suspense } from 'react';
-import { GalaMemberLogin } from '@/components/khach/gala-member-login';
+'use client';
+
+import { useEffect } from 'react';
 import { GalaLoadingScreen } from '@/components/khach/gala-ornaments';
-import { GalaShell, galaMetadata } from '@/components/khach/gala-shell';
+import { GalaShell } from '@/components/khach/gala-shell';
 
-export const metadata = {
-  ...galaMetadata,
-  title: 'Đăng nhập hội viên · Đại hội ACTA 2026',
-  robots: { index: false, follow: false },
-};
-
+/**
+ * Web Đại hội không còn đăng nhập hội viên: chỗ ngồi do Ban tổ chức xếp ở
+ * /admin. Link cũ tới trang này chuyển về trang chủ (giữ ?seat=… nếu có).
+ */
 export default function DangNhapPage() {
+  useEffect(() => {
+    const seat = new URLSearchParams(window.location.search)
+      .get('callbackUrl')
+      ?.match(/seat=([A-Z0-9-]+)/i)?.[1];
+    window.location.replace(seat ? `/?seat=${seat}#seating-section` : '/');
+  }, []);
   return (
     <GalaShell>
-      <Suspense fallback={<GalaLoadingScreen message='Đang mở…' />}>
-        <GalaMemberLogin />
-      </Suspense>
+      <GalaLoadingScreen message='Đang mở…' />
     </GalaShell>
   );
 }

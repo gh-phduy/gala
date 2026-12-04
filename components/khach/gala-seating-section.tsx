@@ -13,7 +13,6 @@ import {
   type RefObject,
 } from 'react';
 import { createPortal } from 'react-dom';
-import Link from 'next/link';
 import {
   Armchair,
   ArrowLeft,
@@ -23,33 +22,21 @@ import {
   ChevronUp,
   Crown,
   Globe,
-  Lock,
   Minus,
   Plus,
   Search,
   X,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import {
-  useBookGalaGuestSeat,
-  useConfirmGalaSeat,
-  useRegisterGalaStall,
-} from '@/hooks/khach/use-gala-event';
+import { useRegisterGalaStall } from '@/hooks/khach/use-gala-event';
 import { GALA_DEFAULT_SLUG } from '@/lib/khach/api';
-import { loginHref as memberLoginHref } from '@/lib/khach/member-session';
 import type {
-  GalaCurrentGuest,
   GalaInvitationView,
   GalaLayoutResponse,
   GalaLayoutSeat,
   GalaLayoutStall,
   GalaLayoutTable,
 } from '@/types/gala-event.type';
-import {
-  EMPTY_GUEST_DRAFT,
-  GalaGuestBookingForm,
-  type GalaGuestDraft,
-} from './gala-guest-booking-form';
 import {
   GALA_FIXTURES,
   GALA_PLAN,
@@ -153,23 +140,9 @@ export function GalaSeatingSection({
   const [lightboxImgs, setLightboxImgs] = useState<string[] | null>(null);
   const [lightboxIdx, setLightboxIdx] = useState(0);
 
-  const confirmSeatMutation = useConfirmGalaSeat(
-    layout.event.slug || GALA_DEFAULT_SLUG,
-  );
-
-  const bookGuestMutation = useBookGalaGuestSeat(
-    layout.event.slug || GALA_DEFAULT_SLUG,
-  );
   const registerStallMutation = useRegisterGalaStall(
     layout.event.slug || GALA_DEFAULT_SLUG,
   );
-  // Giữ ở đây để khách đổi sang ghế khác không phải điền lại.
-  const [guestDraft, setGuestDraft] =
-    useState<GalaGuestDraft>(EMPTY_GUEST_DRAFT);
-  const [isGuestFormOpen, setIsGuestFormOpen] = useState(false);
-  // Ghế đang mở biểu mẫu, để nhận ra khi người khác giữ mất ghế này.
-  const [guestFormSeatId, setGuestFormSeatId] = useState<string | null>(null);
-
   const myInvitations = useMemo(
     () => [
       ...(layout.myInvitation ? [layout.myInvitation] : []),
@@ -302,70 +275,6 @@ export function GalaSeatingSection({
   // Máy chủ cũ chưa có cờ này thì coi như đang bật.
   const letterOn = layout.event.invitationEnabled !== false;
 
-  const handleConfirmOneTap = async (seat: GalaLayoutSeat) => {
-    try {
-      const invitation = await confirmSeatMutation.mutateAsync({
-        seatId: seat.id,
-      });
-      setActiveSeatId(null);
-      setActiveTableNo(null);
-      if (letterOn) {
-        toast.success(
-          `Đã chốt Bàn ${pad2(seat.tableNo)} · Ghế ${seat.no}! Đang mở thiệp mời…`,
-        );
-        onOpenMyInvitation(invitation);
-      } else {
-        toast.success(
-          `Đã giữ chỗ Bàn ${pad2(seat.tableNo)} · Ghế ${seat.no}. Hẹn gặp Quý vị tại Đại hội!`,
-        );
-      }
-    } catch (err: unknown) {
-      const message =
-        err instanceof Error
-          ? err.message
-          : 'Không thể xác nhận ghế lúc này. Vui lòng thử lại.';
-      toast.error(message);
-    }
-  };
-
-  const openGuestForm = (seatId: string) => {
-    bookGuestMutation.reset();
-    setGuestFormSeatId(seatId);
-    setIsGuestFormOpen(true);
-  };
-
-  const handleGuestBooking = async (seat: GalaLayoutSeat): Promise<boolean> => {
-    const { photo, ...fields } = guestDraft;
-    if (!photo) return false;
-    setGuestFormSeatId(seat.id);
-    try {
-      const invitation = await bookGuestMutation.mutateAsync({
-        seatId: seat.id,
-        ...fields,
-        photo,
-      });
-      setGuestDraft(EMPTY_GUEST_DRAFT);
-      setIsGuestFormOpen(false);
-      setGuestFormSeatId(null);
-      setActiveSeatId(null);
-      setActiveTableNo(null);
-      if (letterOn) {
-        toast.success(
-          `Đã giữ Bàn ${pad2(seat.tableNo)} · Ghế ${seat.no}. Quý vị nhớ lưu thiệp về máy.`,
-        );
-        onOpenMyInvitation(invitation);
-      } else {
-        toast.success(
-          `Đã giữ chỗ Bàn ${pad2(seat.tableNo)} · Ghế ${seat.no}. Hẹn gặp Quý vị tại Đại hội!`,
-        );
-      }
-      return true;
-    } catch {
-      // Biểu mẫu hiện lỗi từ bookGuestMutation.error.
-      return false;
-    }
-  };
-
   const renderStall = (
     stall: GalaLayoutStall,
     style?: CSSProperties,
@@ -422,16 +331,10 @@ export function GalaSeatingSection({
   const activeSeatInvitation = activeSeatEntry
     ? myInvitations.find((inv) => inv.seat?.id === activeSeatEntry.seat.id)
     : undefined;
-  const isGuestFormSeat =
-    Boolean(activeSeatEntry) && activeSeatEntry?.seat.id === guestFormSeatId;
-  // Sơ đồ có thể làm mới trước khi máy chủ trả thiệp: đang gửi thì vẫn giữ biểu mẫu.
+  // Ghế trống: chỉ báo còn trống; chỗ ngồi do Ban tổ chức xếp ở /admin.
   const isActiveSeatOpen = Boolean(
-    activeSeatEntry &&
-    (!activeSeatEntry.seat.registered ||
-      (isGuestFormSeat && bookGuestMutation.isPending)),
+    activeSeatEntry && !activeSeatEntry.seat.registered,
   );
-  const isGuestSeatLost =
-    isGuestFormSeat && !isActiveSeatOpen && !activeSeatInvitation;
 
   return (
     <section
@@ -441,12 +344,11 @@ export function GalaSeatingSection({
     >
       <div className='st-shell'>
         <header className='dh-head'>
-          <h2 id='seating-title'>Chọn chỗ ngồi của Quý vị</h2>
+          <h2 id='seating-title'>Sơ đồ chỗ ngồi</h2>
           <GalaDivider />
           <p>
-            {layout.tables.length} bàn tiệc, mỗi bàn 10 ghế. Chạm vào bàn còn
-            chỗ, chọn ghế trống rồi xác nhận{' '}
-            {letterOn ? 'để nhận thiệp.' : 'là xong.'}
+            {layout.tables.length} bàn tiệc, mỗi bàn 10 ghế, do Ban tổ chức sắp
+            xếp. Chạm vào bàn để xem người đại diện và những khách cùng bàn.
           </p>
         </header>
 
@@ -648,7 +550,7 @@ export function GalaSeatingSection({
               )}
             </ul>
             <p className='st-tap-hint'>
-              {zoomIdx === 0 ? 'Chạm bàn để chọn ghế' : 'Kéo để xem thêm'}
+              {zoomIdx === 0 ? 'Chạm bàn để xem chi tiết' : 'Kéo để xem thêm'}
             </p>
             <div className='st-zoom' role='group' aria-label='Thu phóng sơ đồ'>
               <button
@@ -842,7 +744,7 @@ export function GalaSeatingSection({
           subtitle={
             activeTableTaken.length === activeTable.seats.length
               ? 'Bàn đã đầy'
-              : `Còn ${activeTable.seats.length - activeTableTaken.length} chỗ, chạm ghế trống để chọn`
+              : `Còn ${activeTable.seats.length - activeTableTaken.length} ghế trống`
           }
           onClose={() => setActiveTableNo(null)}
         >
@@ -972,9 +874,7 @@ export function GalaSeatingSection({
                 </span>
               </h4>
               {activeTableTaken.length === 0 ? (
-                <p className='st-empty'>
-                  Bàn này chưa có khách. Quý vị có thể là người đầu tiên.
-                </p>
+                <p className='st-empty'>Bàn này chưa có khách.</p>
               ) : (
                 <ul>
                   {activeTableTaken.map((seat) => (
@@ -1026,7 +926,7 @@ export function GalaSeatingSection({
 
       {activeSeatEntry && (
         <GalaSheet
-          title={isActiveSeatOpen ? 'Xác nhận chỗ ngồi' : 'Thông tin chỗ ngồi'}
+          title={isActiveSeatOpen ? 'Ghế còn trống' : 'Thông tin chỗ ngồi'}
           backLabel={`Về Bàn ${pad2(activeSeatEntry.table.no)}`}
           onBack={() => {
             setActiveTableNo(activeSeatEntry.table.no);
@@ -1041,25 +941,6 @@ export function GalaSeatingSection({
             tableNo={activeSeatEntry.table.no}
             seatNo={activeSeatEntry.seat.no}
           />
-          {isGuestSeatLost && (
-            <div className='st-alert is-top' role='alert'>
-              <p>
-                Ghế này vừa có khách khác giữ. Thông tin Quý vị đã điền vẫn còn,
-                chỉ cần chọn ghế khác.
-              </p>
-              <button
-                type='button'
-                className='dh-btn dh-btn-navy'
-                onClick={() => {
-                  setGuestFormSeatId(null);
-                  setActiveTableNo(activeSeatEntry.table.no);
-                  setActiveSeatId(null);
-                }}
-              >
-                Chọn ghế khác
-              </button>
-            </div>
-          )}
           {!isActiveSeatOpen ? (
             <div className='st-card'>
               <GuestAvatar
@@ -1123,42 +1004,14 @@ export function GalaSeatingSection({
                 </p>
               )}
             </div>
-          ) : !layout.currentGuest ? (
-            isGuestFormOpen ? (
-              <GalaGuestBookingForm
-                key={activeSeatEntry.seat.id}
-                draft={guestDraft}
-                loginHref={loginHrefForSeat(activeSeatEntry.seat.id)}
-                withInvitation={letterOn}
-                isPending={bookGuestMutation.isPending}
-                error={isGuestFormSeat ? bookGuestMutation.error : null}
-                onDraftChange={(change) => {
-                  bookGuestMutation.reset();
-                  setGuestFormSeatId(activeSeatEntry.seat.id);
-                  setGuestDraft((prev) => ({ ...prev, ...change }));
-                }}
-                onSubmit={() => handleGuestBooking(activeSeatEntry.seat)}
-              />
-            ) : (
-              <SignedOutSeatOptions
-                loginHref={loginHrefForSeat(activeSeatEntry.seat.id)}
-                onChooseGuest={() => openGuestForm(activeSeatEntry.seat.id)}
-              />
-            )
           ) : (
-            <EmptySeatOneTapConfirm
-              currentGuest={layout.currentGuest}
-              myInvitation={layout.myInvitation}
-              canOpenInvitation={letterOn}
-              isPending={confirmSeatMutation.isPending}
-              onConfirm={() => handleConfirmOneTap(activeSeatEntry.seat)}
-              onOpenMyInvitation={() => {
-                if (layout.myInvitation) {
-                  setActiveSeatId(null);
-                  onOpenMyInvitation(layout.myInvitation);
-                }
-              }}
-            />
+            <div className='st-card'>
+              <p className='st-hint'>
+                Chỗ ngồi tại Đại hội do Ban tổ chức sắp xếp theo danh sách khách
+                mời. Cần xếp hoặc đổi chỗ, Quý vị vui lòng nhắn Zalo Ban tổ chức{' '}
+                <strong>0912.880.330</strong>.
+              </p>
+            </div>
           )}
         </GalaSheet>
       )}
@@ -1497,116 +1350,6 @@ function GalaSheet({
         </header>
         <div className='st-sheet-body'>{children}</div>
       </div>
-    </div>
-  );
-}
-
-function loginHrefForSeat(seatId: string): string {
-  return memberLoginHref(`/?seat=${seatId}`);
-}
-
-/** Chưa đăng nhập: khách có tài khoản thì đăng nhập, khách ngoài thì điền biểu mẫu. */
-function SignedOutSeatOptions({
-  loginHref,
-  onChooseGuest,
-}: {
-  loginHref: string;
-  onChooseGuest: () => void;
-}) {
-  return (
-    <div className='st-card'>
-      <h4>Quý vị đã có tài khoản ACTA chưa?</h4>
-      <Link href={loginHref} className='dh-btn dh-btn-gold dh-btn-lg'>
-        Đã có, đăng nhập
-      </Link>
-      <button
-        type='button'
-        className='dh-btn dh-btn-line dh-btn-lg'
-        onClick={onChooseGuest}
-      >
-        Chưa có, điền thông tin
-      </button>
-      <p className='st-hint'>Chỉ cần họ tên, số điện thoại và ảnh chân dung.</p>
-    </div>
-  );
-}
-
-function EmptySeatOneTapConfirm({
-  currentGuest,
-  myInvitation,
-  canOpenInvitation,
-  isPending,
-  onConfirm,
-  onOpenMyInvitation,
-}: {
-  currentGuest: GalaCurrentGuest;
-  myInvitation: GalaInvitationView | null;
-  canOpenInvitation: boolean;
-  isPending: boolean;
-  onConfirm: () => void;
-  onOpenMyInvitation: () => void;
-}) {
-  // Đã đăng nhập và đã chốt ghế khác.
-  if (myInvitation?.seat) {
-    return (
-      <div className='st-card'>
-        <h4>
-          Quý vị đã có chỗ tại Bàn {pad2(myInvitation.seat.tableNo)} · Ghế{' '}
-          {myInvitation.seat.seatNo}
-        </h4>
-        <p>
-          Mỗi tài khoản ACTA giữ một chỗ cố định. Cần đổi chỗ, vui lòng liên hệ
-          Ban tổ chức.
-        </p>
-        {canOpenInvitation && (
-          <button
-            type='button'
-            className='dh-btn dh-btn-gold dh-btn-lg'
-            onClick={onOpenMyInvitation}
-          >
-            Mở thiệp của tôi
-          </button>
-        )}
-      </div>
-    );
-  }
-
-  // Đã đăng nhập, chưa có ghế: xác nhận một chạm, không nhập biểu mẫu.
-  return (
-    <div className='st-card'>
-      <p
-        className={`dh-script${currentGuest.fullName.length > 18 ? ' is-long' : ''}`}
-      >
-        {currentGuest.fullName}
-      </p>
-      <p>
-        {[
-          currentGuest.referenceId &&
-            `Mã ACTA ${currentGuest.referenceId.toUpperCase()}`,
-          currentGuest.phoneNumber,
-          currentGuest.province,
-        ]
-          .filter(Boolean)
-          .join(' · ')}
-      </p>
-      <p className='st-hint'>
-        <Lock aria-hidden='true' />
-        Sau khi xác nhận, chỗ ngồi được chốt cứng và không tự đổi được.
-      </p>
-      <button
-        type='button'
-        className='dh-btn dh-btn-gold dh-btn-lg'
-        disabled={isPending}
-        onClick={onConfirm}
-      >
-        {canOpenInvitation
-          ? isPending
-            ? 'Đang chốt chỗ và tạo thiệp…'
-            : 'Xác nhận và nhận thiệp'
-          : isPending
-            ? 'Đang chốt chỗ…'
-            : 'Xác nhận chỗ ngồi'}
-      </button>
     </div>
   );
 }

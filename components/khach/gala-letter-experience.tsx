@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useState, type CSSProperties } from 'react';
-import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import {
   ArrowDown,
@@ -20,10 +19,6 @@ import {
 } from '@/hooks/khach/use-gala-event';
 import { GALA_DEFAULT_SLUG } from '@/lib/khach/api';
 import { ZALO_SUPPORT_URL } from '@/lib/khach/support';
-import {
-  clearMemberToken,
-  loginHref as memberLoginHref,
-} from '@/lib/khach/member-session';
 import type { GalaInvitationView } from '@/types/gala-event.type';
 import { GalaSeatingSection } from './gala-seating-section';
 import {
@@ -126,16 +121,16 @@ const PROGRAMME_PARTS = [
 
 const BOOKING_STEPS = [
   {
-    title: 'Chọn bàn',
-    text: 'Chạm vào một bàn trên sơ đồ để xem đủ 10 vị trí quanh bàn.',
+    title: 'Ban tổ chức xếp chỗ',
+    text: 'Chỗ ngồi của Quý vị được Ban tổ chức sắp xếp sẵn theo danh sách khách mời. Quý vị không cần đăng ký hay đăng nhập.',
   },
   {
-    title: 'Chọn ghế trống',
-    text: 'Có tài khoản ACTA thì đăng nhập là đủ. Chưa có thì điền họ tên, số điện thoại và ảnh chân dung.',
+    title: 'Nhận thiệp mang tên Quý vị',
+    text: 'Ban tổ chức gửi riêng đường link thiệp có họ tên, bàn và ghế của Quý vị. Quý vị lưu thiệp về máy để đưa ra khi đến nơi.',
   },
   {
-    title: 'Xác nhận và nhận thiệp',
-    text: 'Chỗ ngồi được chốt, thiệp mang tên Quý vị hiện ra ngay để lưu về máy.',
+    title: 'Xem bàn của mình',
+    text: 'Chạm vào bàn trên sơ đồ để xem vị trí, người đại diện bàn và những khách cùng bàn.',
   },
 ] as const;
 
@@ -145,16 +140,16 @@ const GALA_FAQ_ITEMS = [
     a: 'Khu vực đón tiếp mở cửa từ 15:00 tại sảnh chính Luxury Palace (171 Đ. Nguyễn Thái Sơn, Hạnh Thông, TP. Hồ Chí Minh). Quý vị vui lòng làm theo hướng dẫn của đội ngũ điều phối và nhân viên bãi xe.',
   },
   {
-    q: 'Làm sao xác nhận chỗ ngồi và nhận Thiệp Mời?',
-    a: 'Quý vị chạm trực tiếp vào ghế còn trống trên sơ đồ bàn phía trên và bấm Xác nhận. Nếu đã đăng nhập, hệ thống tự động lấy thông tin tài khoản ACTA và trả Thiệp Mời cá nhân hóa để lưu về máy ngay lập tức.',
+    q: 'Làm sao có chỗ ngồi và nhận Thiệp Mời?',
+    a: 'Ban tổ chức sắp xếp chỗ ngồi cho từng khách mời và gửi riêng đường link Thiệp Mời mang tên Quý vị. Quý vị mở link, lưu thiệp về máy để đưa ra khi soát vé tại cửa.',
   },
   {
-    q: 'Chưa có tài khoản ACTA thì giữ chỗ thế nào?',
-    a: 'Quý vị chạm vào ghế còn trống, chọn “Chưa có, điền thông tin”, rồi điền họ tên, số điện thoại và ảnh chân dung. Thiệp hiện ra ngay khi giữ chỗ xong, Quý vị nhớ lưu về máy để đưa ra ở cửa. Mỗi số điện thoại giữ một chỗ.',
+    q: 'Chưa nhận được thiệp hoặc chưa có chỗ thì làm sao?',
+    a: 'Quý vị nhắn Zalo Ban tổ chức 0912.880.330 kèm họ tên và người đã mời Quý vị. Ban tổ chức sẽ xếp chỗ và gửi thiệp sớm nhất.',
   },
   {
-    q: 'Sau khi xác nhận chỗ ngồi có đổi ghế được không?',
-    a: 'Chỗ ngồi sau khi xác nhận được chốt cứng để Ban tổ chức sắp xếp chu đáo. Nếu có thay đổi đặc biệt, vui lòng liên hệ trực tiếp Ban tổ chức Đại hội ACTA 2026.',
+    q: 'Muốn đổi chỗ ngồi thì thế nào?',
+    a: 'Chỗ ngồi do Ban tổ chức sắp xếp để mỗi bàn đủ thành phần và có người đại diện. Nếu cần thay đổi, Quý vị vui lòng nhắn Zalo Ban tổ chức.',
   },
 ] as const;
 
@@ -264,7 +259,7 @@ export function GalaLetterExperience() {
     };
   }, [hasLayout]);
 
-  // Quay lại từ trang đăng nhập với ?seat=… thì cuộn thẳng tới sơ đồ.
+  // Link có ?seat=… (Ban tổ chức gửi) thì cuộn thẳng tới sơ đồ và mở ghế đó.
   useEffect(() => {
     if (!initialSeatId || !hasLayout) return;
     const id = window.setTimeout(() => {
@@ -309,7 +304,7 @@ export function GalaLetterExperience() {
   // Thư mời đang tắt: không mở phong bì, chỉ đưa khách tới chỗ ngồi của mình.
   const letterOn = layout.event.invitationEnabled !== false;
 
-  const renderMainAction = (className: string, label = 'Chọn chỗ ngồi') =>
+  const renderMainAction = (className: string, label = 'Xem sơ đồ bàn') =>
     myInvitation && letterOn ? (
       <button
         type='button'
@@ -803,21 +798,14 @@ export function GalaLetterExperience() {
           <p>{layout.event.theme}</p>
           <p className='dh-footer-org'>{layout.event.community}</p>
           <p className='dh-footer-account'>
-            {layout.currentGuest ? (
-              <>
-                Đang đăng nhập: {layout.currentGuest.fullName} ·{' '}
-                <button type='button' onClick={clearMemberToken}>
-                  Đăng xuất
-                </button>
-              </>
-            ) : (
-              <>
-                Hội viên ACTA?{' '}
-                <Link href={memberLoginHref('/#seating-section')}>
-                  Đăng nhập để giữ chỗ
-                </Link>
-              </>
-            )}
+            Chưa nhận được thiệp?{' '}
+            <a
+              href={ZALO_SUPPORT_URL}
+              target='_blank'
+              rel='noopener noreferrer'
+            >
+              Nhắn Zalo Ban tổ chức
+            </a>
           </p>
         </div>
       </footer>

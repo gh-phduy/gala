@@ -10,11 +10,7 @@ import {
   GALA_STALL_IMAGE_MAX_BYTES,
   GALA_STALL_MAX_IMAGES,
 } from './gala/constants/gala-event.constants';
-import {
-  BookGalaGuestSeatDto,
-  ConfirmGalaSeatDto,
-  RegisterGalaStallDto,
-} from './gala/dto/gala-event.dto';
+import { RegisterGalaStallDto } from './gala/dto/gala-event.dto';
 import {
   AdminGalaGuestsQueryDto,
   ConfirmGalaCheckInDto,
@@ -217,6 +213,8 @@ async function requireSuperAdmin(ctx: Ctx): Promise<{ admin: ActaProfile; token:
 }
 
 const PUBLIC = '/api/gala-events';
+const SEATING_BY_ORGANIZER =
+  'Chỗ ngồi tại Đại hội do Ban tổ chức sắp xếp. Quý vị vui lòng nhắn Zalo Ban tổ chức 0912.880.330.';
 const ADMIN = '/api/admin/gala-events';
 
 const routes: Array<[string, string, Handler]> = [
@@ -244,17 +242,13 @@ const routes: Array<[string, string, Handler]> = [
     const user = await requireMember(ctx);
     return ctx.services.galaEvent.getMyInvitation(ctx.params.slug, user.id);
   }],
-  ['POST', `${PUBLIC}/:slug/confirm-seat`, async (ctx) => {
-    const user = await requireMember(ctx);
-    const dto = await validateDto(ConfirmGalaSeatDto, await readJson(ctx.request));
-    return ctx.services.galaEvent.confirmSeat(ctx.params.slug, user.id, dto);
+  // Từ 04/12/2026 chỗ ngồi chỉ do Ban tổ chức xếp ở /admin: khách không tự chọn
+  // ghế, không đăng nhập ACTA. Giữ hai đường dẫn để bản web cũ còn mở nhận câu báo rõ.
+  ['POST', `${PUBLIC}/:slug/confirm-seat`, async () => {
+    throw new HttpException(SEATING_BY_ORGANIZER, 403);
   }],
-  ['POST', `${PUBLIC}/:slug/guest-bookings`, async (ctx) => {
-    throttle(ctx.request, 'gala-guest', 30, 10 * 60_000);
-    const form = await readForm(ctx.request);
-    const [photo] = await readFiles(form, 'photo', GALA_GUEST_PHOTO_MAX_BYTES, 1);
-    const dto = await validateDto(BookGalaGuestSeatDto, formFields(form));
-    return ctx.services.guestBooking.bookSeat(ctx.params.slug, dto, photo);
+  ['POST', `${PUBLIC}/:slug/guest-bookings`, async () => {
+    throw new HttpException(SEATING_BY_ORGANIZER, 403);
   }],
   ['GET', `${PUBLIC}/:slug/invitations/:invitationSlug`, async (ctx) =>
     ctx.services.galaEvent.getPublicInvitation(ctx.params.slug, ctx.params.invitationSlug)],
