@@ -831,95 +831,115 @@ export function GalaSeatingSection({
           onClose={() => setActiveTableNo(null)}
         >
           <div className='st-table-detail'>
-            <div className='st-round'>
-              <div
-                className='st-round-rim'
-                style={{ ['--rim' as string]: rimGradient(activeTable.seats) }}
-              >
-                <div>
-                  <small>Bàn</small>
-                  <strong>{pad2(activeTable.no)}</strong>
+            <div className='st-table-side'>
+              <div className='st-round'>
+                <div
+                  className='st-round-rim'
+                  style={{
+                    ['--rim' as string]: rimGradient(activeTable.seats),
+                  }}
+                >
+                  <div>
+                    <small>Bàn</small>
+                    <strong>{pad2(activeTable.no)}</strong>
+                  </div>
                 </div>
+                {activeTable.seats.map((seat, i) => {
+                  const angle =
+                    ((360 / activeTable.seats.length) * i - 90) *
+                    (Math.PI / 180);
+                  const r = 41;
+                  const x = `${(50 + r * Math.cos(angle)).toFixed(2)}%`;
+                  const y = `${(50 + r * Math.sin(angle)).toFixed(2)}%`;
+                  const bx = `${(50 - Math.cos(angle) * 58).toFixed(1)}%`;
+                  const by = `${(50 - Math.sin(angle) * 58).toFixed(1)}%`;
+                  return (
+                    <button
+                      key={seat.id}
+                      type='button'
+                      className={`st-round-seat${seatStateClass(seat, mySeatIds)}`}
+                      style={{ ['--x' as string]: x, ['--y' as string]: y }}
+                      onClick={() => setActiveSeatId(seat.id)}
+                      aria-label={
+                        seat.registered
+                          ? `Ghế ${seat.no}: ${seat.name}${seat.id === activeRep?.seatId ? ', đại diện bàn' : ''}`
+                          : `Ghế ${seat.no}, còn trống`
+                      }
+                    >
+                      {seat.id === activeRep?.seatId && (
+                        <span className='st-rep-crown' aria-hidden='true'>
+                          <Crown />
+                        </span>
+                      )}
+                      {seat.registered ? (
+                        <>
+                          <GuestAvatar
+                            name={seat.name}
+                            photoUrl={seat.photoUrl}
+                          />
+                          <span
+                            className='st-seat-badge'
+                            style={{
+                              ['--bx' as string]: bx,
+                              ['--by' as string]: by,
+                            }}
+                          >
+                            {seat.no}
+                          </span>
+                        </>
+                      ) : (
+                        seat.no
+                      )}
+                    </button>
+                  );
+                })}
               </div>
-              {activeTable.seats.map((seat, i) => {
-                const angle =
-                  ((360 / activeTable.seats.length) * i - 90) * (Math.PI / 180);
-                const r = 41;
-                const x = `${(50 + r * Math.cos(angle)).toFixed(2)}%`;
-                const y = `${(50 + r * Math.sin(angle)).toFixed(2)}%`;
-                const bx = `${(50 - Math.cos(angle) * 58).toFixed(1)}%`;
-                const by = `${(50 - Math.sin(angle) * 58).toFixed(1)}%`;
-                return (
-                  <button
-                    key={seat.id}
-                    type='button'
-                    className={`st-round-seat${seatStateClass(seat, mySeatIds)}`}
-                    style={{ ['--x' as string]: x, ['--y' as string]: y }}
-                    onClick={() => setActiveSeatId(seat.id)}
-                    aria-label={
-                      seat.registered
-                        ? `Ghế ${seat.no}: ${seat.name}${seat.id === activeRep?.seatId ? ', đại diện bàn' : ''}`
-                        : `Ghế ${seat.no}, còn trống`
-                    }
-                  >
-                    {seat.id === activeRep?.seatId && (
-                      <span className='st-rep-crown' aria-hidden='true'>
+
+              <section
+                className={`st-rep-card${activeRep ? '' : ' is-empty'}`}
+                aria-label='Đại diện bàn'
+              >
+                <p className='st-rep-head'>
+                  <Crown aria-hidden='true' />
+                  Đại diện bàn
+                </p>
+                {activeRep ? (
+                  <div className='st-rep-body'>
+                    {activeRepSeat ? (
+                      <GuestAvatar
+                        name={activeRep.name}
+                        photoUrl={activeRepSeat.photoUrl}
+                      />
+                    ) : (
+                      <span className='st-rep-icon' aria-hidden='true'>
                         <Crown />
                       </span>
                     )}
-                    {seat.registered ? (
-                      <>
-                        <GuestAvatar
-                          name={seat.name}
-                          photoUrl={seat.photoUrl}
-                        />
-                        <span
-                          className='st-seat-badge'
-                          style={{
-                            ['--bx' as string]: bx,
-                            ['--by' as string]: by,
-                          }}
-                        >
-                          {seat.no}
-                        </span>
-                      </>
-                    ) : (
-                      seat.no
+                    <div className='st-rep-text'>
+                      <strong>{activeRep.name}</strong>
+                      {activeRep.jobTitle && <span>{activeRep.jobTitle}</span>}
+                      {activeRep.company && <small>{activeRep.company}</small>}
+                    </div>
+                    {activeRepSeat && (
+                      <button
+                        type='button'
+                        className='st-rep-seat'
+                        onClick={() => setActiveSeatId(activeRepSeat.id)}
+                        aria-label={`Xem ghế ${activeRepSeat.no} của đại diện bàn`}
+                      >
+                        Ghế {activeRepSeat.no}
+                      </button>
                     )}
-                  </button>
-                );
-              })}
+                  </div>
+                ) : (
+                  <p className='st-rep-empty'>
+                    Ban tổ chức sẽ cập nhật người đại diện của bàn này.
+                  </p>
+                )}
+              </section>
             </div>
 
             <div className='st-guests'>
-              {activeRep && (
-                <section className='st-rep-card' aria-label='Đại diện bàn'>
-                  <span className='st-rep-icon' aria-hidden='true'>
-                    <Crown />
-                  </span>
-                  <div className='st-rep-text'>
-                    <small>Đại diện bàn</small>
-                    <strong>{activeRep.name}</strong>
-                    {(activeRep.jobTitle || activeRep.company) && (
-                      <span>
-                        {[activeRep.jobTitle, activeRep.company]
-                          .filter(Boolean)
-                          .join(' · ')}
-                      </span>
-                    )}
-                  </div>
-                  {activeRepSeat && (
-                    <button
-                      type='button'
-                      className='st-rep-seat'
-                      onClick={() => setActiveSeatId(activeRepSeat.id)}
-                      aria-label={`Xem ghế ${activeRepSeat.no} của đại diện bàn`}
-                    >
-                      Ghế {activeRepSeat.no}
-                    </button>
-                  )}
-                </section>
-              )}
               <h4>
                 Khách cùng bàn{' '}
                 <span>

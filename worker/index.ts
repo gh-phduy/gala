@@ -45,6 +45,11 @@ export interface Env {
   DATABASE_URL: string;
   /** Mặc định https://api.acta.vn */
   ACTA_API_URL?: string;
+  /**
+   * Chỉ đặt trong .dev.vars: "1" thì /admin trên localhost vào thẳng bằng
+   * Super admin giả, không cần dán token. Bản deploy không có biến này.
+   */
+  GALA_DEV_LOGIN?: string;
 }
 
 /** Mọi service của một request, dựng tay thay cho DI của NestJS. */
@@ -69,6 +74,7 @@ type Services = ReturnType<typeof buildServices>;
 interface Ctx {
   request: Request;
   url: URL;
+  env: Env;
   params: Record<string, string>;
   services: Services;
   prisma: PrismaClient;
@@ -154,20 +160,49 @@ function throttle(request: Request, bucket: string, limit: number, windowMs: num
   if (hits.size > 5000) hits.delete(hits.keys().next().value as string);
 }
 
+/** Token giả của chế độ thử trên máy; chỉ có nghĩa khi devLogin() đúng. */
+const DEV_LOGIN_TOKEN = 'gala-dev-local-admin';
+const DEV_ADMIN: ActaProfile = {
+  id: 'dev-local-admin',
+  referenceId: 'vn-00000',
+  fullName: 'Admin thử trên máy',
+  role: 'admin',
+  avatarUrl: null,
+  phoneNumber: null,
+  email: null,
+};
+
+/** Bỏ qua đăng nhập: cần cả biến .dev.vars lẫn đang mở bằng localhost. */
+function devLogin(ctx: Ctx): boolean {
+  return (
+    ctx.env.GALA_DEV_LOGIN === '1' &&
+    (ctx.url.hostname === 'localhost' || ctx.url.hostname === '127.0.0.1')
+  );
+}
+
+function isDevToken(ctx: Ctx, token: string | null | undefined): boolean {
+  return devLogin(ctx) && token === DEV_LOGIN_TOKEN;
+}
+
 async function optionalMember(ctx: Ctx): Promise<ActaProfile | undefined> {
   const token = readBearer(ctx.request);
+  if (isDevToken(ctx, token)) return undefined;
   return token ? ctx.services.acta.verify(token) : undefined;
 }
 
 async function requireMember(ctx: Ctx): Promise<ActaProfile> {
   const token = readBearer(ctx.request);
   if (!token) throw new HttpException('Vui lòng đăng nhập tài khoản ACTA.', 401);
+  if (isDevToken(ctx, token)) {
+    throw new HttpException('Admin thử trên máy không có ghế thành viên.', 401);
+  }
   return ctx.services.acta.verify(token);
 }
 
 async function requireSuperAdmin(ctx: Ctx): Promise<{ admin: ActaProfile; token: string }> {
   const token = readBearer(ctx.request);
   if (!token) throw new HttpException('Vui lòng dán token Super admin.', 401);
+  if (isDevToken(ctx, token)) return { admin: DEV_ADMIN, token };
   return { admin: await ctx.services.acta.verifySuperAdmin(token), token };
 }
 
@@ -175,6 +210,12 @@ const PUBLIC = '/api/gala-events';
 const ADMIN = '/api/admin/gala-events';
 
 const routes: Array<[string, string, Handler]> = [
+  // Chế độ thử trên máy: trang /admin lấy token giả ở đây để vào thẳng.
+  ['GET', '/api/auth/dev-login', async (ctx) => {
+    if (!devLogin(ctx)) throw new HttpException('Not found', 404);
+    return { accessToken: DEV_LOGIN_TOKEN };
+  }],
+
   // Trang /admin kiểm token: chỉ Super admin qua được.
   ['GET', '/api/auth/current-user', async (ctx) => {
     const { admin } = await requireSuperAdmin(ctx);
@@ -252,7 +293,7 @@ const routes: Array<[string, string, Handler]> = [
     const { token } = await requireSuperAdmin(ctx);
     const dto = await validateDto(SearchGalaMembersDto, await readJson(ctx.request));
     // Kéo thành viên khớp từ api.acta.vn về bản sao trước, rồi tìm như server cũ.
-    await ctx.services.acta.syncMembers(token, dto.query);
+    if (!isDevToken(ctx, token)) await ctx.services.acta.syncMembers(token, dto.query);
     return ctx.services.seatAdmin.searchMembers(ctx.params.slug, dto);
   }],
   ['POST', `${ADMIN}/:slug/assign-member`, async (ctx) => {
@@ -444,7 +485,7 @@ async function handleApi(request: Request, env: Env, url: URL): Promise<Response
     const found = match(request.method, url.pathname);
     if (found === null) return json({ statusCode: 404, message: `Cannot ${request.method} ${url.pathname}` }, 404);
     if (found === 'method') return json({ statusCode: 405, message: 'Method Not Allowed' }, 405);
-    const ctx: Ctx = { request, url, params: found.params, services: buildServices(prisma, env), prisma };
+    const ctx: Ctx = { request, url, env, params: found.params, services: buildServices(prisma, env), prisma };
     const result = await found.handler(ctx);
     return json(result, request.method === 'POST' ? 201 : 200);
   } catch (error: unknown) {

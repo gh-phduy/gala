@@ -15,7 +15,11 @@ import {
 } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 import { SUPER_ADMIN_ROLE, type AuthUser } from '@/lib/auth';
-import { galaApiUrl, useGalaSession, type GalaCredentials } from '@/lib/session';
+import {
+  galaApiUrl,
+  useGalaSession,
+  type GalaCredentials,
+} from '@/lib/session';
 
 /** Người dùng hay copy kèm dấu ngoặc của JSON hoặc chữ "Bearer". */
 function cleanToken(raw: string): string {
@@ -26,7 +30,6 @@ function cleanToken(raw: string): string {
     .replace(/^Bearer\s+/i, '')
     .trim();
 }
-
 
 /** Đọc hạn của JWT để Ban tổ chức biết khi nào phải dán token mới. */
 function tokenExpiry(token: string): Date | null {
@@ -58,7 +61,8 @@ function describeError(error: unknown): string {
     if (status === 401) {
       return 'Token không hợp lệ hoặc đã hết hạn. Lấy token mới từ admin.acta.vn.';
     }
-    const message = (error.response?.data as { message?: unknown } | undefined)?.message;
+    const message = (error.response?.data as { message?: unknown } | undefined)
+      ?.message;
     if (status && typeof message === 'string') return message;
     if (status) return `Máy chủ trả lỗi ${status}. Vui lòng thử lại.`;
     return 'Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại.';
@@ -74,6 +78,29 @@ function TokenForm() {
   const [token, setToken] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
+
+  // Chạy thử trên máy (wrangler dev có GALA_DEV_LOGIN=1): vào thẳng, khỏi dán token.
+  useEffect(() => {
+    if (!['localhost', '127.0.0.1'].includes(window.location.hostname)) return;
+    let cancelled = false;
+    const apiUrl = galaApiUrl();
+    axios
+      .get<{ accessToken: string }>('/auth/dev-login', {
+        baseURL: apiUrl,
+        timeout: 5_000,
+      })
+      .then(async ({ data }) => {
+        const credentials = { apiUrl, accessToken: data.accessToken };
+        const user = await fetchCurrentUser(credentials);
+        if (!cancelled) setSession(credentials, user);
+      })
+      .catch(() => {
+        // Không bật chế độ thử: giữ ô dán token như bình thường.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [setSession]);
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -114,8 +141,8 @@ function TokenForm() {
             <h1 className='text-xl font-semibold'>Quản lý Đại hội ACTA</h1>
           </div>
           <p className='text-sm text-muted-foreground'>
-            Dán token Super admin lấy từ admin.acta.vn để quản lý soát vé, sơ
-            đồ bàn và gian hàng.
+            Dán token Super admin lấy từ admin.acta.vn để quản lý soát vé, sơ đồ
+            bàn và gian hàng.
           </p>
         </div>
 
@@ -166,7 +193,11 @@ function TokenForm() {
           </p>
         )}
 
-        <Button type='submit' className='h-11 w-full text-base' disabled={checking}>
+        <Button
+          type='submit'
+          className='h-11 w-full text-base'
+          disabled={checking}
+        >
           {checking && <Loader2 className='size-4 animate-spin' aria-hidden />}
           {checking ? 'Đang kiểm tra token…' : 'Vào trang soát vé'}
         </Button>
@@ -193,11 +224,7 @@ function SessionBar() {
           </span>
         )}
       </p>
-      <Button
-        variant='outline'
-        size='sm'
-        onClick={() => setConfirming(true)}
-      >
+      <Button variant='outline' size='sm' onClick={() => setConfirming(true)}>
         <LogOut className='size-4' aria-hidden />
         Xóa token
       </Button>
@@ -245,7 +272,9 @@ export function GalaTokenGate({ children }: { children: ReactNode }) {
       })
       .catch((err: unknown) => {
         if (cancelled) return;
-        const status = axios.isAxiosError(err) ? err.response?.status : undefined;
+        const status = axios.isAxiosError(err)
+          ? err.response?.status
+          : undefined;
         if (status === 401 || status === 403) {
           clearSession(describeError(err));
         } else {
