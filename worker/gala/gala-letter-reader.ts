@@ -13,18 +13,17 @@ export interface GalaLetterReading {
 
 export interface GalaLetterReaderEnv {
   OPENAI_API_KEY?: string;
-  /** Đổi model đọc thư; mặc định gpt-6-luna (xem DEFAULT_MODEL). */
+  /** Đổi model đọc thư; mặc định gpt-6.1-terra (xem DEFAULT_MODEL). */
   OPENAI_LETTER_MODEL?: string;
 }
 
 /**
- * Thử ngày 04/12/2026 trên 2 thư thật, mỗi thư 3 lượt, ảnh `detail: high`:
- * gpt-6-luna đúng 6/6 (khoảng 6–9đ/thư); gpt-6.1-terra cũng đúng nhưng đắt gấp
- * ~10 lần (50–90đ/thư). Luna chỉ sai khi chưa dặn chép nguyên văn ("Quí" thành
- * "Quý"), nên INSTRUCTIONS có câu đó. `detail: low` rẻ hơn chút nhưng đọc sai
- * tên ("Thông" thành "Thống"): không dùng.
+ * Chủ dự án chốt gpt-6.1-terra (04/12/2026): tên khách sai là lỗi nặng nên ưu
+ * tiên đọc đúng hơn giá. Thử trên 2 thư thật, ảnh `detail: high`: terra đúng hết
+ * (khoảng 50–90đ/thư); gpt-6-luna rẻ ~10 lần, đúng 6/6 khi dặn chép nguyên văn
+ * nhưng chưa dặn thì đổi "Quí" thành "Quý". `detail: low` đọc sai tên: không dùng.
  */
-const DEFAULT_MODEL = 'gpt-6-luna';
+const DEFAULT_MODEL = 'gpt-6.1-terra';
 const TIMEOUT_MS = 45_000;
 
 const INSTRUCTIONS = `Bạn đọc ảnh thư mời "Đại hội ACTA 2026" và chép lại thông tin người được mời.

@@ -58,7 +58,7 @@ export interface Env {
   GALA_DEV_LOGIN?: string;
   /** Khóa OpenAI để đọc ảnh thư mời ở /admin (secret; trên máy đặt trong .dev.vars). */
   OPENAI_API_KEY?: string;
-  /** Model đọc thư, mặc định gpt-6-luna. */
+  /** Model đọc thư, mặc định gpt-6.1-terra. */
   OPENAI_LETTER_MODEL?: string;
 }
 
