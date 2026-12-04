@@ -122,7 +122,9 @@ export function GalaStallRegisterDialog({
     for (const { file } of images) data.append('images', file);
     try {
       const res = await register.mutateAsync(data);
-      toast.success(`Đã thêm ${form.company} vào gian ${res.code}.`);
+      toast.success(
+        `Đã thêm ${form.company || form.contactName || 'doanh nghiệp'} vào gian ${res.code}.`,
+      );
       onClose();
     } catch (err: unknown) {
       toast.error(
@@ -147,9 +149,9 @@ export function GalaStallRegisterDialog({
             Thêm doanh nghiệp vào gian {stall.code}
           </DialogTitle>
           <DialogDescription className='text-sm'>
-            {galaStallPlaceLabel(stall)}. Tên doanh nghiệp, người đại diện,
-            website, giới thiệu và ảnh hiện trên sơ đồ khách xem; SĐT và email
-            chỉ Ban tổ chức thấy.
+            {galaStallPlaceLabel(stall)}. Ô nào cũng có thể để trống và bổ sung
+            sau. Tên doanh nghiệp, người đại diện, website, giới thiệu và ảnh
+            hiện trên sơ đồ khách xem; SĐT và email chỉ Ban tổ chức thấy.
           </DialogDescription>
         </DialogHeader>
 
@@ -165,8 +167,6 @@ export function GalaStallRegisterDialog({
               id='stall-company'
               value={form.company}
               onChange={(e) => set('company')(e.target.value)}
-              required
-              minLength={2}
               maxLength={160}
               autoComplete='off'
               className={INPUT}
@@ -191,7 +191,6 @@ export function GalaStallRegisterDialog({
                 inputMode='tel'
                 value={form.phoneNumber}
                 onChange={(e) => set('phoneNumber')(e.target.value)}
-                required
                 maxLength={20}
                 autoComplete='off'
                 placeholder='09xx xxx xxx'
@@ -201,7 +200,7 @@ export function GalaStallRegisterDialog({
           </div>
 
           <div className='grid gap-4 sm:grid-cols-2'>
-            <Field id='stall-email' label='Email' hint='không bắt buộc'>
+            <Field id='stall-email' label='Email'>
               <input
                 id='stall-email'
                 type='email'
@@ -212,7 +211,7 @@ export function GalaStallRegisterDialog({
                 className={INPUT}
               />
             </Field>
-            <Field id='stall-website' label='Website' hint='không bắt buộc'>
+            <Field id='stall-website' label='Website'>
               <input
                 id='stall-website'
                 value={form.website}
@@ -225,7 +224,7 @@ export function GalaStallRegisterDialog({
             </Field>
           </div>
 
-          <Field id='stall-desc' label='Giới thiệu' hint='không bắt buộc'>
+          <Field id='stall-desc' label='Giới thiệu'>
             <textarea
               id='stall-desc'
               value={form.description}

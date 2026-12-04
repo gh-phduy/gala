@@ -25,7 +25,11 @@ import {
 } from './gala/dto/admin-gala-seat.dto';
 import { SetGalaInvitationEnabledDto } from './gala/dto/admin-gala-event.dto';
 import { ApplyGalaSeatSyncDto } from './gala/dto/admin-gala-seat-sync.dto';
-import { ChangeGalaStallDto, ReleaseGalaStallDto } from './gala/dto/admin-gala-stall.dto';
+import {
+  AdminRegisterGalaStallDto,
+  ChangeGalaStallDto,
+  ReleaseGalaStallDto,
+} from './gala/dto/admin-gala-stall.dto';
 import { SaveGalaTableRepDto } from './gala/dto/admin-gala-table-rep.dto';
 import {
   AdminCreateGalaGuestDto,
@@ -328,7 +332,7 @@ const routes: Array<[string, string, Handler]> = [
     const { admin } = await requireSuperAdmin(ctx);
     const form = await readForm(ctx.request);
     const images = await readFiles(form, 'images', GALA_STALL_IMAGE_MAX_BYTES, GALA_STALL_MAX_IMAGES);
-    const dto = await validateDto(RegisterGalaStallDto, formFields(form));
+    const dto = await validateDto(AdminRegisterGalaStallDto, formFields(form));
     return ctx.services.stallRegistration.registerStall(
       ctx.params.slug,
       dto,

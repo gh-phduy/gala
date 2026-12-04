@@ -586,7 +586,8 @@ export class GalaEventService {
         side: st.side,
         position: st.position,
         registered: st.registered,
-        company: st.company,
+        // Super admin có thể thêm gian chưa có tên doanh nghiệp.
+        company: st.company || st.contactName || `Gian ${st.code}`,
         contactName: st.contactName,
         website: st.website,
         description: st.description,

@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { galaStallName } from './gala-stall-side';
 import type { GalaAdminStall } from '@/types/admin/gala-check-in.type';
 import { GalaFilterButtons } from './gala-filter-buttons';
 import { galaStallSideLabel } from './gala-stall-side';
@@ -59,7 +60,7 @@ export function GalaStallPicker({
                       onClick={() => onPick(stall)}
                       aria-label={
                         stall.registered
-                          ? `Hoán đổi với gian ${stall.code}, ${stall.company}`
+                          ? `Hoán đổi với gian ${stall.code}, ${galaStallName(stall)}`
                           : `Chuyển sang gian ${stall.code}, còn trống`
                       }
                       className={`flex min-h-16 w-full flex-col items-start justify-center rounded-xl px-3 py-2 text-left transition ${
@@ -78,7 +79,7 @@ export function GalaStallPicker({
                             : 'font-semibold text-emerald-700 dark:text-emerald-400'
                         }`}
                       >
-                        {stall.registered ? stall.company : 'Còn trống'}
+                        {stall.registered ? galaStallName(stall) : 'Còn trống'}
                       </span>
                     </button>
                   </li>

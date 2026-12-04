@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { galaStallName } from './gala-stall-side';
 import {
   ArrowLeft,
   ArrowLeftRight,
@@ -37,8 +38,7 @@ import { GalaStallPicker } from './gala-stall-picker';
 import { galaStallPlaceLabel } from '@/lib/gala-venue';
 
 type StallConfirm =
-  | { kind: 'release' }
-  | { kind: 'change'; target: GalaAdminStall };
+  { kind: 'release' } | { kind: 'change'; target: GalaAdminStall };
 
 /** Chi tiết gian cho Ban tổ chức; Super admin đổi gian hoặc xóa đăng ký. */
 export function GalaStallDetailDialog({
@@ -93,8 +93,8 @@ export function GalaStallDetailDialog({
       });
       toast.success(
         res.swapped
-          ? `Đã hoán đổi: ${stall.company} sang gian ${target.code}, ${target.company} sang gian ${stall.code}.`
-          : `Đã chuyển ${stall.company} sang gian ${target.code}.`,
+          ? `Đã hoán đổi: ${galaStallName(stall)} sang gian ${target.code}, ${galaStallName(target)} sang gian ${stall.code}.`
+          : `Đã chuyển ${galaStallName(stall)} sang gian ${target.code}.`,
       );
       onClose();
     } catch (err: unknown) {
@@ -150,11 +150,11 @@ export function GalaStallDetailDialog({
             )}
             <div className='min-w-0 flex-1 text-left'>
               <DialogTitle className='truncate text-xl leading-snug'>
-                {picking ? `Đổi gian ${stall.code}` : stall.company}
+                {picking ? `Đổi gian ${stall.code}` : galaStallName(stall)}
               </DialogTitle>
               <DialogDescription className='truncate text-base'>
                 {picking
-                  ? stall.company
+                  ? galaStallName(stall)
                   : `Gian ${stall.code} · ${galaStallPlaceLabel(stall)}`}
               </DialogDescription>
             </div>
@@ -253,7 +253,7 @@ export function GalaStallDetailDialog({
                       href={image.url}
                       target='_blank'
                       rel='noopener noreferrer'
-                      aria-label={`Mở ảnh ${idx + 1} của ${stall.company}`}
+                      aria-label={`Mở ảnh ${idx + 1} của ${galaStallName(stall)}`}
                     >
                       <img
                         src={image.url}
@@ -308,10 +308,10 @@ export function GalaStallDetailDialog({
             </AlertDialogTitle>
             <AlertDialogDescription className='text-base'>
               {!target
-                ? `${stall.company} sẽ không còn trên sơ đồ, ảnh sản phẩm bị gỡ khỏi gian, và doanh nghiệp khác có thể đăng ký gian này ngay. Thao tác này không khôi phục được.`
+                ? `${galaStallName(stall)} sẽ không còn trên sơ đồ, ảnh sản phẩm bị gỡ khỏi gian, và doanh nghiệp khác có thể đăng ký gian này ngay. Thao tác này không khôi phục được.`
                 : target.registered
-                  ? `${stall.company} sang gian ${target.code}, ${target.company} sang gian ${stall.code}. Liên hệ và ảnh sản phẩm đi theo từng doanh nghiệp.`
-                  : `${stall.company} cùng liên hệ và ảnh sản phẩm chuyển sang gian ${target.code} (${galaStallPlaceLabel(target).toLowerCase()}). Gian ${stall.code} trống lại để doanh nghiệp khác đăng ký.`}
+                  ? `${galaStallName(stall)} sang gian ${target.code}, ${galaStallName(target)} sang gian ${stall.code}. Liên hệ và ảnh sản phẩm đi theo từng doanh nghiệp.`
+                  : `${galaStallName(stall)} cùng liên hệ và ảnh sản phẩm chuyển sang gian ${target.code} (${galaStallPlaceLabel(target).toLowerCase()}). Gian ${stall.code} trống lại để doanh nghiệp khác đăng ký.`}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <div className='grid gap-3'>

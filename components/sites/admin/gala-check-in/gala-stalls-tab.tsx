@@ -7,6 +7,7 @@ import type { GalaAdminStall } from '@/types/admin/gala-check-in.type';
 import { GalaFilterButtons } from './gala-filter-buttons';
 import { GalaStallDetailDialog } from './gala-stall-detail-dialog';
 import { GalaStallRegisterDialog } from './gala-stall-register-dialog';
+import { galaStallName } from './gala-stall-side';
 import { galaStallSideLabel } from './gala-stall-side';
 
 type StallFilter = 'all' | 'registered' | 'free';
@@ -215,7 +216,7 @@ function StallRow({
             stall.registered ? 'font-bold' : 'text-muted-foreground'
           }`}
         >
-          {stall.registered ? stall.company : 'Còn trống'}
+          {stall.registered ? galaStallName(stall) : 'Còn trống'}
         </span>
         {!stall.registered && canAdd && (
           <span className='block text-sm font-semibold text-amber-700 group-hover:text-amber-600 dark:text-amber-300'>

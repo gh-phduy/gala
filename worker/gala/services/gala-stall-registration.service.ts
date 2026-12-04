@@ -22,6 +22,20 @@ import { GalaEventService } from './gala-event.service';
 
 type GalaDb = Pick<Prisma.TransactionClient, 'galaEventStall'>;
 
+/** Doanh nghiệp tự đăng ký bắt buộc tên và SĐT; Super admin thêm thì ô nào cũng có thể trống. */
+type StallInput = Pick<RegisterGalaStallDto, 'stallId'> &
+  Partial<
+    Pick<
+      RegisterGalaStallDto,
+      | 'company'
+      | 'contactName'
+      | 'phoneNumber'
+      | 'email'
+      | 'website'
+      | 'description'
+    >
+  >;
+
 /**
  * Doanh nghiệp tự đăng ký gian trống trên web Đại hội, như biểu mẫu của web
  * Đại hội cũ: thông tin liên hệ và 1–8 ảnh sản phẩm. Không cần tài khoản; có
@@ -39,7 +53,7 @@ export class GalaStallRegistrationService {
 
   async registerStall(
     slug: string,
-    dto: RegisterGalaStallDto,
+    dto: StallInput,
     files: Express.Multer.File[],
     userId?: string,
     /** Super admin thêm doanh nghiệp ở /admin: ảnh sản phẩm bổ sung sau cũng được. */
@@ -49,7 +63,7 @@ export class GalaStallRegistrationService {
       options.byAdminId && files.length === 0 ? [] : this.readImages(files);
     const event = await this.galaEventService.findEventOrThrow(slug);
     const stallId = dto.stallId.trim().toUpperCase();
-    const owner = { phone: dto.phoneNumber, userId: userId ?? null };
+    const owner = { phone: dto.phoneNumber ?? '', userId: userId ?? null };
 
     // Kiểm tra trước khi tải ảnh: yêu cầu bị từ chối không tốn chỗ trong kho ảnh.
     await this.assertRegistrable(this.prisma, event.id, stallId, owner);
@@ -59,7 +73,8 @@ export class GalaStallRegistrationService {
     try {
       code = await this.prisma.$transaction(async (tx) => {
         // Xếp hàng theo SĐT: một số gửi cho hai gian cùng lúc thì chỉ giữ một.
-        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`gala-stall:${event.id}:${owner.phone}`}))`;
+        // Không có SĐT (Super admin thêm) thì xếp hàng theo gian.
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`gala-stall:${event.id}:${owner.phone || stallId}`}))`;
         const stall = await this.assertRegistrable(
           tx,
           event.id,
@@ -73,7 +88,7 @@ export class GalaStallRegistrationService {
           data: {
             registered: true,
             userId: owner.userId,
-            company: dto.company,
+            company: dto.company ?? '',
             contactName: dto.contactName ?? '',
             phone: owner.phone,
             email: dto.email ?? '',
@@ -125,17 +140,17 @@ export class GalaStallRegistrationService {
     if (!stall) throw new NotFoundException('Không tìm thấy gian hàng này.');
     if (stall.registered) throw this.stallTaken();
 
-    const held = await db.galaEventStall.findFirst({
-      where: {
-        eventId,
-        registered: true,
-        OR: [
-          { phone: owner.phone },
-          ...(owner.userId ? [{ userId: owner.userId }] : []),
-        ],
-      },
-      select: { code: true },
-    });
+    // SĐT trống thì không so: nhiều gian Super admin thêm có thể cùng chưa có số.
+    const sameOwner = [
+      ...(owner.phone ? [{ phone: owner.phone }] : []),
+      ...(owner.userId ? [{ userId: owner.userId }] : []),
+    ];
+    const held = sameOwner.length
+      ? await db.galaEventStall.findFirst({
+          where: { eventId, registered: true, OR: sameOwner },
+          select: { code: true },
+        })
+      : null;
     if (held) {
       throw new ConflictException({
         message: `Số điện thoại hoặc tài khoản này đã đăng ký gian ${held.code}. Mỗi doanh nghiệp đăng ký một gian; cần đổi gian, vui lòng nhắn Ban tổ chức.`,
