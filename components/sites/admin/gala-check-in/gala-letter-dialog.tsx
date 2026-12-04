@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   AlertTriangle,
   FileImage,
@@ -196,6 +196,23 @@ export function GalaLetterDialog({
     }
   };
 
+  // Dán ảnh thư (Ctrl+V / Cmd+V) ở bất kỳ đâu trong hộp; chữ dán vào ô nhập vẫn như thường.
+  const handleLetterRef = useRef(handleLetter);
+  handleLetterRef.current = handleLetter;
+  useEffect(() => {
+    const onPaste = (event: ClipboardEvent) => {
+      const file = Array.from(event.clipboardData?.files ?? []).find((f) =>
+        f.type.startsWith('image/'),
+      );
+      if (!file) return;
+      event.preventDefault();
+      void handleLetterRef.current(file);
+    };
+    window.addEventListener('paste', onPaste);
+    return () => window.removeEventListener('paste', onPaste);
+  }, []);
+  const [dragging, setDragging] = useState(false);
+
   const handlePortrait = async (file: File | undefined) => {
     if (!file) return;
     try {
@@ -313,8 +330,23 @@ export function GalaLetterDialog({
             <button
               type='button'
               onClick={() => letterInput.current?.click()}
+              onDragOver={(e) => {
+                e.preventDefault();
+                setDragging(true);
+              }}
+              onDragLeave={() => setDragging(false)}
+              onDrop={(e) => {
+                e.preventDefault();
+                setDragging(false);
+                const file = Array.from(e.dataTransfer.files).find((f) =>
+                  f.type.startsWith('image/'),
+                );
+                if (file && !busy) void handleLetter(file);
+              }}
               disabled={busy}
-              className='relative flex aspect-[3/5] w-[132px] items-center justify-center overflow-hidden rounded-xl border-2 border-dashed border-amber-400 bg-amber-50 text-amber-900 transition hover:bg-amber-100 disabled:opacity-60 max-sm:mx-auto dark:bg-amber-950/40 dark:text-amber-200'
+              className={`relative flex aspect-[3/5] w-[132px] items-center justify-center overflow-hidden rounded-xl border-2 border-dashed border-amber-400 bg-amber-50 text-amber-900 transition hover:bg-amber-100 disabled:opacity-60 max-sm:mx-auto dark:bg-amber-950/40 dark:text-amber-200 ${
+                dragging ? 'ring-4 ring-amber-400/60' : ''
+              }`}
               aria-label={
                 letterPreview ? 'Chọn ảnh thư khác' : 'Chọn ảnh thư mời'
               }
@@ -329,7 +361,7 @@ export function GalaLetterDialog({
               ) : (
                 <span className='grid justify-items-center gap-1.5 px-2 text-center text-sm font-semibold'>
                   <FileImage className='h-7 w-7' aria-hidden='true' />
-                  Chọn ảnh thư
+                  Chọn, kéo thả hoặc dán ảnh thư
                 </span>
               )}
               {readLetter.isPending && (
@@ -371,10 +403,18 @@ export function GalaLetterDialog({
                   </p>
                 </>
               ) : (
-                <p className='text-muted-foreground'>
-                  Ảnh chụp màn hình hay ảnh chụp thư giấy đều được. Ảnh chỉ gửi
-                  cho AI đọc, không lưu lại.
-                </p>
+                <div className='grid gap-1.5 text-muted-foreground'>
+                  <p>
+                    Copy ảnh thư (từ Zalo, Messenger, ảnh chụp màn hình…) rồi
+                    bấm{' '}
+                    <kbd className='rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-xs text-foreground'>
+                      Ctrl + V
+                    </kbd>{' '}
+                    ngay trong hộp này. Cũng có thể bấm chọn tệp hoặc kéo thả
+                    ảnh vào khung.
+                  </p>
+                  <p>Ảnh chỉ gửi cho AI đọc, không lưu lại.</p>
+                </div>
               )}
               {nameMismatch && (
                 <p className='flex gap-2 rounded-lg bg-amber-100 p-2.5 text-amber-950'>
