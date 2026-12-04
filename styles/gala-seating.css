@@ -2110,10 +2110,10 @@
     overflow: hidden;
   }
 
+  /* Cột trái quyết định chiều cao bảng; danh sách khách cao đúng bằng nó. */
   .st-sheet-body > .st-table-detail {
-    flex: 1 1 auto;
-    grid-template-rows: minmax(0, 1fr);
-    align-items: stretch;
+    flex: 0 1 auto;
+    align-items: start;
     min-height: 0;
   }
 
@@ -2131,7 +2131,9 @@
   .st-table-detail .st-guests {
     display: flex;
     flex-direction: column;
-    min-height: 0;
+    align-self: stretch;
+    height: 0;
+    min-height: 100%;
   }
 
   .st-table-detail .st-guests > ul {
