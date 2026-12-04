@@ -8,6 +8,7 @@ import {
   Copy,
   ExternalLink,
   Mail,
+  Pencil,
   Phone,
   Store,
   Trash2,
@@ -46,11 +47,14 @@ export function GalaStallDetailDialog({
   stalls,
   canManage,
   onClose,
+  onEdit,
 }: {
   stall: GalaAdminStall;
   stalls: GalaAdminStall[];
   canManage: boolean;
   onClose: () => void;
+  /** Super admin: mở hộp sửa thông tin gian. */
+  onEdit?: () => void;
 }) {
   const [picking, setPicking] = useState(false);
   const [confirm, setConfirm] = useState<StallConfirm | null>(null);
@@ -270,6 +274,16 @@ export function GalaStallDetailDialog({
 
           {canManage && !picking && (
             <footer className='grid shrink-0 grid-cols-2 gap-2 border-t border-border px-4 pb-[max(0.875rem,env(safe-area-inset-bottom))] pt-3.5 sm:px-6'>
+              {onEdit && (
+                <button
+                  type='button'
+                  onClick={onEdit}
+                  className='col-span-2 inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-amber-500 px-4 text-base font-bold text-amber-950 hover:bg-amber-400'
+                >
+                  <Pencil className='h-5 w-5' aria-hidden='true' />
+                  Sửa thông tin
+                </button>
+              )}
               <button
                 type='button'
                 onClick={() => setPicking(true)}

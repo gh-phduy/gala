@@ -100,3 +100,19 @@ export class AdminRegisterGalaStallDto {
   @MaxLength(500, { message: 'Giới thiệu tối đa 500 ký tự.' })
   description?: string;
 }
+
+/**
+ * Super admin sửa thông tin gian đã có doanh nghiệp. Gửi lại đủ các ô (ô trống
+ * là xóa ô đó). `currentCompany` là tên đang xem để không ghi đè nhầm gian vừa
+ * đổi chủ; `removeImageIds` là mã ảnh cần gỡ, ngăn bằng dấu phẩy.
+ */
+export class AdminUpdateGalaStallDto extends AdminRegisterGalaStallDto {
+  @IsString()
+  @MaxLength(160)
+  currentCompany!: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(2000)
+  removeImageIds?: string;
+}

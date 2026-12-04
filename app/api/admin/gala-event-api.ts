@@ -147,6 +147,18 @@ export class AdminGalaEventApi {
     return res.data;
   }
 
+  /** Chỉ Super admin. Sửa thông tin, gỡ hoặc thêm ảnh cho gian đã có doanh nghiệp. */
+  async updateStall(
+    form: FormData,
+    slug: string = GALA_DEFAULT_SLUG,
+  ): Promise<{ stallId: string; code: string }> {
+    const res = await api.post<{ stallId: string; code: string }>(
+      APIRouters.admin_gala_event.updateStall(slug),
+      { data: form, ...this.tokens, timeout: 90_000 },
+    );
+    return res.data;
+  }
+
   /** Chỉ Super admin; gian trống lại để doanh nghiệp khác đăng ký. */
   async releaseStall(
     payload: ReleaseGalaStallPayload,

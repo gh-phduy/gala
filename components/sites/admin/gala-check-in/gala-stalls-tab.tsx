@@ -27,8 +27,11 @@ export function GalaStallsTab({ canManage }: { canManage: boolean }) {
   const [filter, setFilter] = useState<StallFilter>('all');
   const [query, setQuery] = useState('');
   const [openId, setOpenId] = useState<string | null>(null);
+  // Gian đang sửa thông tin (mở từ chi tiết gian).
+  const [editId, setEditId] = useState<string | null>(null);
 
   const stalls = useMemo(() => data?.stalls ?? [], [data]);
+  const editing = stalls.find((stall) => stall.stallId === editId) ?? null;
   const registered = stalls.filter((stall) => stall.registered).length;
   const visible = useMemo(() => {
     const q = normalize(query.trim());
@@ -166,6 +169,22 @@ export function GalaStallsTab({ canManage }: { canManage: boolean }) {
           stalls={stalls}
           canManage={canManage}
           onClose={() => setOpenId(null)}
+          onEdit={
+            canManage
+              ? () => {
+                  setOpenId(null);
+                  setEditId(open.stallId);
+                }
+              : undefined
+          }
+        />
+      )}
+
+      {editing?.registered && canManage && (
+        <GalaStallRegisterDialog
+          key={`edit-${editing.stallId}`}
+          stall={editing}
+          onClose={() => setEditId(null)}
         />
       )}
     </div>

@@ -18,6 +18,7 @@ import {
   GALA_STALL_MAX_IMAGES,
 } from '../constants/gala-event.constants';
 import { RegisterGalaStallDto } from '../dto/gala-event.dto';
+import { AdminUpdateGalaStallDto } from '../dto/admin-gala-stall.dto';
 import { GalaEventService } from './gala-event.service';
 
 type GalaDb = Pick<Prisma.TransactionClient, 'galaEventStall'>;
@@ -124,6 +125,112 @@ export class GalaStallRegistrationService {
       }`,
     );
     return { stallId, code };
+  }
+
+  /**
+   * Super admin sửa thông tin gian đã có doanh nghiệp: các ô chữ, gỡ ảnh cũ,
+   * thêm ảnh mới (tổng tối đa GALA_STALL_MAX_IMAGES). Ảnh gỡ ra chỉ bỏ khỏi gian.
+   */
+  async updateStall(
+    slug: string,
+    adminId: string,
+    dto: AdminUpdateGalaStallDto,
+    files: Express.Multer.File[],
+  ): Promise<{ stallId: string; code: string }> {
+    const event = await this.galaEventService.findEventOrThrow(slug);
+    const stallId = dto.stallId.trim().toUpperCase();
+    const removeIds = (dto.removeImageIds ?? '')
+      .split(',')
+      .map((id) => id.trim())
+      .filter(Boolean);
+
+    const stall = await this.prisma.galaEventStall.findFirst({
+      where: { id: stallId, eventId: event.id },
+      include: { images: { select: { id: true } } },
+    });
+    if (!stall) throw new NotFoundException('Không tìm thấy gian hàng này.');
+    if (!stall.registered || stall.company !== dto.currentCompany) {
+      throw new ConflictException(
+        'Gian này vừa thay đổi. Vui lòng tải lại danh sách gian hàng.',
+      );
+    }
+    const kept = stall.images.filter((img) => !removeIds.includes(img.id));
+    if (kept.length + files.length > GALA_STALL_MAX_IMAGES) {
+      throw new BadRequestException(
+        `Tối đa ${GALA_STALL_MAX_IMAGES} ảnh sản phẩm mỗi gian.`,
+      );
+    }
+    const phone = dto.phoneNumber ?? '';
+    if (phone && phone !== stall.phone) {
+      const held = await this.prisma.galaEventStall.findFirst({
+        where: {
+          eventId: event.id,
+          registered: true,
+          phone,
+          id: { not: stallId },
+        },
+        select: { code: true },
+      });
+      if (held) {
+        throw new ConflictException(
+          `Số điện thoại này đã đăng ký gian ${held.code}.`,
+        );
+      }
+    }
+
+    const images = files.length ? this.readImages(files) : [];
+    const uploaded = await this.uploadImages(images);
+    try {
+      await this.prisma.$transaction(async (tx) => {
+        const changed = await tx.galaEventStall.updateMany({
+          where: {
+            id: stallId,
+            eventId: event.id,
+            registered: true,
+            company: dto.currentCompany,
+          },
+          data: {
+            company: dto.company ?? '',
+            contactName: dto.contactName ?? '',
+            phone,
+            email: dto.email ?? '',
+            website: dto.website ?? '',
+            description: dto.description ?? '',
+          },
+        });
+        if (changed.count === 0) {
+          throw new ConflictException(
+            'Gian này vừa thay đổi. Vui lòng tải lại danh sách gian hàng.',
+          );
+        }
+        if (removeIds.length) {
+          await tx.galaEventStallImage.deleteMany({
+            where: { stallId, id: { in: removeIds } },
+          });
+        }
+        if (uploaded.length) {
+          const last = await tx.galaEventStallImage.aggregate({
+            where: { stallId },
+            _max: { sortOrder: true },
+          });
+          const start = (last._max.sortOrder ?? -1) + 1;
+          await tx.galaEventStallImage.createMany({
+            data: uploaded.map(({ fileUrl }, idx) => ({
+              stallId,
+              key: fileUrl,
+              sortOrder: start + idx,
+            })),
+          });
+        }
+      });
+    } catch (error: unknown) {
+      await this.discardImages(uploaded);
+      throw error;
+    }
+    this.logger.log(
+      `Super admin ${adminId} sửa thông tin gian ${stall.code} (${slug})`,
+    );
+    return { stallId, code: stall.code };
   }
 
   /** Ném lỗi nếu không đăng ký được; trả về gian nếu được. */
