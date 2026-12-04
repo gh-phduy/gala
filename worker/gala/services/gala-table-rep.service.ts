@@ -17,6 +17,8 @@ export interface GalaAdminTableRepDto {
   company: string;
   phone: string;
   note: string;
+  /** Ghi chú bàn công khai. */
+  label: string;
   seatId: string | null;
   userId: string | null;
   actaCode: string;
@@ -33,6 +35,7 @@ function toAdmin(rep: GalaEventTableRep): GalaAdminTableRepDto {
     company: rep.company,
     phone: rep.phone,
     note: rep.note,
+    label: rep.label,
     seatId: rep.seatId,
     userId: rep.userId,
     actaCode: rep.actaCode,
@@ -194,6 +197,7 @@ export class GalaTableRepService {
       company: dto.company ?? '',
       phone: dto.phone || phoneFallback.slice(0, 30),
       note: dto.note ?? '',
+      label: dto.label ?? '',
       seatId,
       userId,
       actaCode: actaCode.slice(0, 30),

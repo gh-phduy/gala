@@ -99,6 +99,8 @@ model GalaEventTableRep {
   company       String   @default("") @db.VarChar(160)
   phone         String   @default("") @db.VarChar(30)
   note          String   @default("") @db.VarChar(300)
+  /// Ghi chú bàn hiện công khai khi rê chuột vào bàn (supabase/0007).
+  label         String   @default("") @db.VarChar(120)
   seatId        String?  @db.VarChar(32)
   /// Thành viên ACTA chọn qua mã VN (supabase/0004); một người có thể đại diện nhiều bàn.
   userId        String?

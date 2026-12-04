@@ -61,6 +61,13 @@ export class SaveGalaTableRepDto {
   @MaxLength(300, { message: 'Ghi chú tối đa 300 ký tự.' })
   note?: string;
 
+  /** Ghi chú bàn công khai, hiện khi rê chuột vào bàn trên sơ đồ. */
+  @IsOptional()
+  @Transform(tidy)
+  @IsString()
+  @MaxLength(120, { message: 'Ghi chú bàn tối đa 120 ký tự.' })
+  label?: string;
+
   /** Thành viên ACTA chọn qua tìm mã VN; một người được đại diện nhiều bàn. */
   @IsOptional()
   @Transform(emptyToUndefined)

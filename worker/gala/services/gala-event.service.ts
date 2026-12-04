@@ -535,6 +535,7 @@ export class GalaEventService {
           userId: true,
           actaCode: true,
           photoUrl: true,
+          label: true,
         },
       }),
     ]);

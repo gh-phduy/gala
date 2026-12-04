@@ -452,6 +452,7 @@ function TableRepButton({
   if (!rep && !canEdit) return null;
   const detail = rep
     ? [
+        rep.label,
         otherTables.length ? `Đại diện ${otherTables.length + 1} bàn` : '',
         rep.jobTitle,
         rep.company,
@@ -464,7 +465,11 @@ function TableRepButton({
       type='button'
       disabled={!canEdit}
       onClick={onEdit}
-      title={rep ? 'Sửa đại diện bàn' : 'Thêm đại diện bàn'}
+      title={
+        rep
+          ? [rep.name, rep.label, 'Bấm để sửa'].filter(Boolean).join(' · ')
+          : 'Thêm đại diện bàn'
+      }
       className={`mb-2.5 flex min-h-11 w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm transition ${
         rep
           ? 'bg-violet-50 text-violet-950 enabled:hover:bg-violet-100 dark:bg-violet-950 dark:text-violet-50 dark:enabled:hover:bg-violet-900'

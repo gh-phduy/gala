@@ -7,6 +7,8 @@ export interface GalaPublicTableRepDto {
   company: string;
   actaCode: string;
   photoUrl: string;
+  /** Ghi chú bàn công khai (hiện khi rê chuột vào bàn). */
+  label: string;
   /** Ghế của đại diện nếu họ đang ngồi tại chính bàn này; không thì null. */
   seatId: string | null;
 }
@@ -20,6 +22,7 @@ type RepFields = Pick<
   | 'userId'
   | 'actaCode'
   | 'photoUrl'
+  | 'label'
 >;
 
 interface TableSeat {
@@ -61,6 +64,7 @@ export function toPublicTableRep(
     company: rep.company,
     actaCode: rep.actaCode,
     photoUrl: rep.photoUrl,
+    label: rep.label,
     seatId: findRepSeatId(rep, seats),
   };
 }

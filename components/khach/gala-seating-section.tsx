@@ -642,7 +642,7 @@ export function GalaSeatingSection({
                             ['--rim' as string]: rimGradient(table.seats),
                           }}
                           onClick={() => setActiveTableNo(table.no)}
-                          data-tip={`Bàn ${pad2(table.no)}${table.rep ? ` · Đại diện: ${table.rep.name}` : ''} · ${isFull ? `Đã đầy ${table.seats.length}/${table.seats.length}` : `Còn ${free}/${table.seats.length} chỗ trống`}`}
+                          data-tip={`Bàn ${pad2(table.no)}${table.rep ? ` · Đại diện: ${table.rep.name}` : ''}${table.rep?.label ? ` · ${table.rep.label}` : ''} · ${isFull ? `Đã đầy ${table.seats.length}/${table.seats.length}` : `Còn ${free}/${table.seats.length} chỗ trống`}`}
                           aria-label={`Bàn ${pad2(table.no)}, ${isFull ? 'đã đầy' : `còn ${free} chỗ`}`}
                         >
                           <span>{pad2(table.no)}</span>
@@ -778,6 +778,9 @@ export function GalaSeatingSection({
                       <strong>{activeRep.name}</strong>
                       {activeRep.jobTitle && <span>{activeRep.jobTitle}</span>}
                       {activeRep.company && <small>{activeRep.company}</small>}
+                      {activeRep.label && (
+                        <em className='st-rep-label'>{activeRep.label}</em>
+                      )}
                       {activeRepOtherTables.length > 0 && (
                         <em className='st-rep-more'>
                           Cũng đại diện{' '}

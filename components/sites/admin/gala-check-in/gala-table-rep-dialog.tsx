@@ -174,6 +174,7 @@ export function GalaTableRepDialog({
     company: rep?.company ?? '',
     phone: rep?.phone ?? '',
     note: rep?.note ?? '',
+    label: rep?.label ?? '',
   });
   const [person, setPerson] = useState<Person | null>(() => {
     if (!rep) return null;
@@ -321,6 +322,7 @@ export function GalaTableRepDialog({
         company: form.company,
         phone: form.phone,
         note: form.note,
+        label: form.label,
         heldSeatIds: clear ? '' : [...heldIds].join(','),
         ...(!clear && person?.kind === 'seat' ? { seatId: person.seatId } : {}),
         ...(!clear && person?.kind === 'member'
@@ -605,6 +607,22 @@ export function GalaTableRepDialog({
               onChange={(e) => set('company')(e.target.value)}
               maxLength={160}
               autoComplete='off'
+              className={INPUT}
+            />
+          </Field>
+
+          <Field
+            id='rep-label'
+            label='Ghi chú bàn'
+            hint='hiện khi rê chuột vào bàn trên sơ đồ'
+          >
+            <input
+              id='rep-label'
+              value={form.label}
+              onChange={(e) => set('label')(e.target.value)}
+              maxLength={120}
+              autoComplete='off'
+              placeholder='VD: Tâm Trí Việt'
               className={INPUT}
             />
           </Field>

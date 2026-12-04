@@ -211,6 +211,8 @@ export interface GalaPublicTableRep {
   company: string;
   actaCode: string;
   photoUrl: string;
+  /** Ghi chú bàn công khai, hiện khi rê chuột vào bàn. */
+  label: string;
   /** Ghế của đại diện nếu họ vẫn ngồi tại bàn; null khi không gắn ghế. */
   seatId: string | null;
 }
@@ -240,6 +242,8 @@ export interface SaveGalaTableRepPayload {
   company: string;
   phone: string;
   note: string;
+  /** Ghi chú bàn công khai. */
+  label: string;
   /** Ghế của khách được chọn (bàn nào cũng được). */
   seatId?: string;
   /** Thành viên ACTA tìm theo mã VN. */

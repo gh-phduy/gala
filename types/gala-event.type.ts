@@ -39,6 +39,8 @@ export interface GalaTableRep {
   company: string;
   actaCode?: string;
   photoUrl?: string;
+  /** Ghi chú bàn, hiện khi rê chuột vào bàn. */
+  label?: string;
   /** Ghế của đại diện nếu họ ngồi tại bàn này. */
   seatId: string | null;
 }
