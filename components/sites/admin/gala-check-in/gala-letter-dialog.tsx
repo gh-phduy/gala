@@ -39,6 +39,8 @@ interface GalaLetterDialogProps {
   guest?: GalaAdminGuest | null;
   onClose: () => void;
   onSaved?: (guest: GalaAdminGuest) => void;
+  /** 'manual': mở sẵn chế độ điền tay, không cần ảnh thư. Mặc định đọc từ thư. */
+  mode?: 'letter' | 'manual';
 }
 
 const INPUT =
@@ -94,7 +96,10 @@ export function GalaLetterDialog({
   guest: initialGuest,
   onClose,
   onSaved,
+  mode = 'letter',
 }: GalaLetterDialogProps) {
+  // Đọc từ ảnh thư hoặc điền tay; đổi qua lại ngay trong hộp.
+  const [useLetter, setUseLetter] = useState(mode === 'letter');
   const readLetter = useReadGalaLetter();
   const createGuest = useCreateGalaGuest();
   const updateInfo = useUpdateGalaGuestInfo();
@@ -126,6 +131,18 @@ export function GalaLetterDialog({
     setForm((prev) => ({ ...prev, [key]: value }));
 
   const tables = floorplan.data?.tables ?? [];
+  // Tên người mời và đại diện bàn đã có, để gõ tay chọn lại cho thống nhất.
+  const invitedByOptions = useMemo(() => {
+    const names = new Set<string>();
+    for (const t of tables) {
+      if (t.rep?.name) names.add(t.rep.name);
+      for (const seat of t.seats) {
+        if (seat.invitedBy) names.add(seat.invitedBy);
+        if (seat.heldFor) names.add(seat.heldFor);
+      }
+    }
+    return [...names].sort((a, b) => a.localeCompare(b, 'vi'));
+  }, [tables]);
   const freeTables = tables.filter((t) => t.seats.some((s) => !s.registered));
   const activeTable =
     tables.find((t) => t.no === tableNo) ?? freeTables[0] ?? null;
@@ -206,6 +223,7 @@ export function GalaLetterDialog({
       );
       if (!file) return;
       event.preventDefault();
+      setUseLetter(true);
       void handleLetterRef.current(file);
     };
     window.addEventListener('paste', onPaste);
@@ -294,12 +312,22 @@ export function GalaLetterDialog({
             <span className='inline-flex h-9 w-9 items-center justify-center rounded-full bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200'>
               <ScanText className='h-5 w-5' aria-hidden='true' />
             </span>
-            {isUpdate ? 'Bổ sung từ thư mời' : 'Nhập khách từ thư mời'}
+            {isUpdate
+              ? useLetter
+                ? 'Bổ sung từ thư mời'
+                : 'Khách mời của ai'
+              : useLetter
+                ? 'Nhập khách từ thư mời'
+                : 'Thêm khách'}
           </DialogTitle>
           <DialogDescription className='text-sm'>
             {isUpdate
-              ? 'Tải ảnh thư mời của khách này, AI đọc "khách mời của lãnh đạo…" rồi bạn xem lại trước khi lưu.'
-              : 'Tải ảnh thư mời, AI đọc họ tên, chức vụ, doanh nghiệp và người mời. Bạn thêm SĐT, ảnh chân dung, chọn ghế rồi tạo chỗ.'}
+              ? useLetter
+                ? 'Tải ảnh thư mời của khách này, AI đọc "khách mời của lãnh đạo…" rồi bạn xem lại trước khi lưu.'
+                : 'Gõ tên người đã mời khách này (lãnh đạo giới thiệu); chức vụ, doanh nghiệp sửa luôn được.'
+              : useLetter
+                ? 'Tải ảnh thư mời, AI đọc họ tên, chức vụ, doanh nghiệp và người mời. Bạn thêm SĐT, ảnh chân dung, chọn ghế rồi tạo chỗ.'
+                : 'Điền họ tên, SĐT, người mời; thêm ảnh chân dung nếu có, chọn ghế rồi tạo chỗ.'}
           </DialogDescription>
         </DialogHeader>
 
@@ -325,109 +353,139 @@ export function GalaLetterDialog({
             void submit();
           }}
         >
-          {/* Ảnh thư mời */}
-          <div className='grid gap-3 sm:grid-cols-[132px_1fr] sm:items-center'>
-            <button
-              type='button'
-              onClick={() => letterInput.current?.click()}
-              onDragOver={(e) => {
-                e.preventDefault();
-                setDragging(true);
-              }}
-              onDragLeave={() => setDragging(false)}
-              onDrop={(e) => {
-                e.preventDefault();
-                setDragging(false);
-                const file = Array.from(e.dataTransfer.files).find((f) =>
-                  f.type.startsWith('image/'),
-                );
-                if (file && !busy) void handleLetter(file);
-              }}
-              disabled={busy}
-              className={`relative flex aspect-[3/5] w-[132px] items-center justify-center overflow-hidden rounded-xl border-2 border-dashed border-amber-400 bg-amber-50 text-amber-900 transition hover:bg-amber-100 disabled:opacity-60 max-sm:mx-auto dark:bg-amber-950/40 dark:text-amber-200 ${
-                dragging ? 'ring-4 ring-amber-400/60' : ''
-              }`}
-              aria-label={
-                letterPreview ? 'Chọn ảnh thư khác' : 'Chọn ảnh thư mời'
-              }
-            >
-              {letterPreview ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={letterPreview}
-                  alt='Ảnh thư mời đã chọn'
-                  className='absolute inset-0 h-full w-full object-cover object-top'
-                />
-              ) : (
-                <span className='grid justify-items-center gap-1.5 px-2 text-center text-sm font-semibold'>
-                  <FileImage className='h-7 w-7' aria-hidden='true' />
-                  Chọn, kéo thả hoặc dán ảnh thư
-                </span>
-              )}
-              {readLetter.isPending && (
-                <span className='absolute inset-0 grid place-items-center bg-black/45 text-white'>
-                  <Loader2
-                    className='h-7 w-7 animate-spin'
-                    aria-label='Đang đọc thư'
-                  />
-                </span>
-              )}
-            </button>
-            <input
-              ref={letterInput}
-              type='file'
-              accept='image/*'
-              className='hidden'
-              onChange={(e) => {
-                void handleLetter(e.target.files?.[0]);
-                e.target.value = '';
-              }}
-            />
-            <div className='grid gap-1.5 text-sm'>
-              {readLetter.isPending ? (
-                <p className='font-semibold'>
-                  Đang đọc thư, chờ khoảng 10–30 giây…
-                </p>
-              ) : reading ? (
-                <>
-                  <p className='font-semibold text-emerald-700 dark:text-emerald-300'>
-                    Đã đọc xong. Kiểm tra lại các ô bên dưới.
-                  </p>
-                  <p className='text-muted-foreground'>
-                    Trên thư: {reading.honorific || 'Ông/Bà'}{' '}
-                    <strong className='text-foreground'>
-                      {reading.fullName || '(không rõ tên)'}
-                    </strong>
-                    {reading.invitedBy &&
-                      ` · khách mời của ${reading.invitedBy}`}
-                  </p>
-                </>
-              ) : (
-                <div className='grid gap-1.5 text-muted-foreground'>
-                  <p>
-                    Copy ảnh thư (từ Zalo, Messenger, ảnh chụp màn hình…) rồi
-                    bấm{' '}
-                    <kbd className='rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-xs text-foreground'>
-                      Ctrl + V
-                    </kbd>{' '}
-                    ngay trong hộp này. Cũng có thể bấm chọn tệp hoặc kéo thả
-                    ảnh vào khung.
-                  </p>
-                  <p>Ảnh chỉ gửi cho AI đọc, không lưu lại.</p>
-                </div>
-              )}
-              {nameMismatch && (
-                <p className='flex gap-2 rounded-lg bg-amber-100 p-2.5 text-amber-950'>
-                  <AlertTriangle
-                    className='mt-0.5 h-4 w-4 shrink-0'
-                    aria-hidden='true'
-                  />
-                  Tên trên thư ({reading?.fullName}) khác tên khách này. Kiểm
-                  tra đúng thư của khách chưa.
-                </p>
-              )}
-            </div>
+          <div
+            role='group'
+            aria-label='Cách điền'
+            className='grid grid-cols-2 gap-1 rounded-xl bg-muted p-1'
+          >
+            {(
+              [
+                [true, 'Từ ảnh thư mời'],
+                [false, 'Điền tay'],
+              ] as const
+            ).map(([value, label]) => (
+              <button
+                key={label}
+                type='button'
+                aria-pressed={useLetter === value}
+                onClick={() => setUseLetter(value)}
+                disabled={busy}
+                className={`min-h-10 rounded-lg text-sm font-semibold transition ${
+                  useLetter === value
+                    ? 'bg-background shadow-sm'
+                    : 'text-muted-foreground hover:text-foreground'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
           </div>
+
+          {/* Ảnh thư mời */}
+          {useLetter && (
+            <div className='grid gap-3 sm:grid-cols-[132px_1fr] sm:items-center'>
+              <button
+                type='button'
+                onClick={() => letterInput.current?.click()}
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  setDragging(true);
+                }}
+                onDragLeave={() => setDragging(false)}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  setDragging(false);
+                  const file = Array.from(e.dataTransfer.files).find((f) =>
+                    f.type.startsWith('image/'),
+                  );
+                  if (file && !busy) void handleLetter(file);
+                }}
+                disabled={busy}
+                className={`relative flex aspect-[3/5] w-[132px] items-center justify-center overflow-hidden rounded-xl border-2 border-dashed border-amber-400 bg-amber-50 text-amber-900 transition hover:bg-amber-100 disabled:opacity-60 max-sm:mx-auto dark:bg-amber-950/40 dark:text-amber-200 ${
+                  dragging ? 'ring-4 ring-amber-400/60' : ''
+                }`}
+                aria-label={
+                  letterPreview ? 'Chọn ảnh thư khác' : 'Chọn ảnh thư mời'
+                }
+              >
+                {letterPreview ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={letterPreview}
+                    alt='Ảnh thư mời đã chọn'
+                    className='absolute inset-0 h-full w-full object-cover object-top'
+                  />
+                ) : (
+                  <span className='grid justify-items-center gap-1.5 px-2 text-center text-sm font-semibold'>
+                    <FileImage className='h-7 w-7' aria-hidden='true' />
+                    Chọn, kéo thả hoặc dán ảnh thư
+                  </span>
+                )}
+                {readLetter.isPending && (
+                  <span className='absolute inset-0 grid place-items-center bg-black/45 text-white'>
+                    <Loader2
+                      className='h-7 w-7 animate-spin'
+                      aria-label='Đang đọc thư'
+                    />
+                  </span>
+                )}
+              </button>
+              <input
+                ref={letterInput}
+                type='file'
+                accept='image/*'
+                className='hidden'
+                onChange={(e) => {
+                  void handleLetter(e.target.files?.[0]);
+                  e.target.value = '';
+                }}
+              />
+              <div className='grid gap-1.5 text-sm'>
+                {readLetter.isPending ? (
+                  <p className='font-semibold'>
+                    Đang đọc thư, chờ khoảng 10–30 giây…
+                  </p>
+                ) : reading ? (
+                  <>
+                    <p className='font-semibold text-emerald-700 dark:text-emerald-300'>
+                      Đã đọc xong. Kiểm tra lại các ô bên dưới.
+                    </p>
+                    <p className='text-muted-foreground'>
+                      Trên thư: {reading.honorific || 'Ông/Bà'}{' '}
+                      <strong className='text-foreground'>
+                        {reading.fullName || '(không rõ tên)'}
+                      </strong>
+                      {reading.invitedBy &&
+                        ` · khách mời của ${reading.invitedBy}`}
+                    </p>
+                  </>
+                ) : (
+                  <div className='grid gap-1.5 text-muted-foreground'>
+                    <p>
+                      Copy ảnh thư (từ Zalo, Messenger, ảnh chụp màn hình…) rồi
+                      bấm{' '}
+                      <kbd className='rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-xs text-foreground'>
+                        Ctrl + V
+                      </kbd>{' '}
+                      ngay trong hộp này. Cũng có thể bấm chọn tệp hoặc kéo thả
+                      ảnh vào khung.
+                    </p>
+                    <p>Ảnh chỉ gửi cho AI đọc, không lưu lại.</p>
+                  </div>
+                )}
+                {nameMismatch && (
+                  <p className='flex gap-2 rounded-lg bg-amber-100 p-2.5 text-amber-950'>
+                    <AlertTriangle
+                      className='mt-0.5 h-4 w-4 shrink-0'
+                      aria-hidden='true'
+                    />
+                    Tên trên thư ({reading?.fullName}) khác tên khách này. Kiểm
+                    tra đúng thư của khách chưa.
+                  </p>
+                )}
+              </div>
+            </div>
+          )}
 
           {!isUpdate && (
             <Field id='letter-name' label='Họ tên khách'>
@@ -477,8 +535,14 @@ export function GalaLetterDialog({
               maxLength={160}
               autoComplete='off'
               placeholder='VD: Vi Mộng Hằng'
+              list='gala-invited-by-options'
               className={INPUT}
             />
+            <datalist id='gala-invited-by-options'>
+              {invitedByOptions.map((name) => (
+                <option key={name} value={name} />
+              ))}
+            </datalist>
           </Field>
 
           <div className='grid gap-4 sm:grid-cols-2'>

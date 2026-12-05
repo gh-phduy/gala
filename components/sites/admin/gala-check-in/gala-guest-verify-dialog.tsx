@@ -5,6 +5,7 @@ import {
   AlertTriangle,
   ArrowLeftRight,
   CheckCircle2,
+  Pencil,
   RotateCcw,
   ScanText,
   Trash2,
@@ -106,7 +107,10 @@ export function GalaGuestVerifyDialog({
 }: GalaGuestVerifyDialogProps) {
   // Bổ sung từ thư mời trả về khách mới nhất; hiện luôn mà không cần mở lại.
   const [guest, setGuest] = useState(initialGuest);
-  const [isAddingLetter, setIsAddingLetter] = useState(false);
+  // Sửa "Khách mời của": gõ tay hoặc đọc từ ảnh thư mời.
+  const [letterMode, setLetterMode] = useState<'letter' | 'manual' | null>(
+    null,
+  );
   const [isReleasing, setIsReleasing] = useState(false);
   const [typedPhone, setTypedPhone] = useState('');
   const confirmMutation = useConfirmGalaCheckIn();
@@ -309,15 +313,26 @@ export function GalaGuestVerifyDialog({
               )}
             </div>
             {canManageSeat && (
-              <button
-                type='button'
-                onClick={() => setIsAddingLetter(true)}
-                disabled={isPending}
-                className='inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl border border-amber-400 px-3 text-sm font-semibold text-amber-950 hover:bg-amber-50 disabled:opacity-50 dark:text-amber-100 dark:hover:bg-amber-950'
-              >
-                <ScanText className='h-4 w-4' aria-hidden='true' />
-                {guest.invitedBy ? 'Sửa' : 'Bổ sung từ thư'}
-              </button>
+              <div className='flex shrink-0 flex-col gap-1.5 sm:flex-row'>
+                <button
+                  type='button'
+                  onClick={() => setLetterMode('manual')}
+                  disabled={isPending}
+                  className='inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-border px-3 text-sm font-semibold hover:bg-muted disabled:opacity-50'
+                >
+                  <Pencil className='h-4 w-4' aria-hidden='true' />
+                  {guest.invitedBy ? 'Sửa tay' : 'Điền tay'}
+                </button>
+                <button
+                  type='button'
+                  onClick={() => setLetterMode('letter')}
+                  disabled={isPending}
+                  className='inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-amber-400 px-3 text-sm font-semibold text-amber-950 hover:bg-amber-50 disabled:opacity-50 dark:text-amber-100 dark:hover:bg-amber-950'
+                >
+                  <ScanText className='h-4 w-4' aria-hidden='true' />
+                  Từ thư mời
+                </button>
+              </div>
             )}
           </section>
 
@@ -411,10 +426,11 @@ export function GalaGuestVerifyDialog({
             onReleased={onClose}
           />
         )}
-        {isAddingLetter && (
+        {letterMode && (
           <GalaLetterDialog
             guest={guest}
-            onClose={() => setIsAddingLetter(false)}
+            mode={letterMode}
+            onClose={() => setLetterMode(null)}
             onSaved={setGuest}
           />
         )}

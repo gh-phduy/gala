@@ -6,6 +6,7 @@ import {
   ChevronRight,
   CloudDownload,
   ScanText,
+  UserPlus,
   LayoutGrid,
   Phone,
   Search,
@@ -64,7 +65,10 @@ export default function GalaCheckInPage() {
   const [movingGuest, setMovingGuest] = useState<GalaAdminGuest | null>(null);
   const [seatTarget, setSeatTarget] = useState<GalaSeatTarget | null>(null);
   const [syncOpen, setSyncOpen] = useState(false);
-  const [letterOpen, setLetterOpen] = useState(false);
+  // Thêm khách: từ ảnh thư mời hoặc điền tay.
+  const [letterOpen, setLetterOpen] = useState<'letter' | 'manual' | null>(
+    null,
+  );
   // Ghế trống Super admin vừa chạm để thêm thành viên.
   const [assignTarget, setAssignTarget] = useState<Omit<
     GalaSeatTarget,
@@ -251,11 +255,19 @@ export default function GalaCheckInPage() {
           </button>
           <button
             type='button'
-            onClick={() => setLetterOpen(true)}
+            onClick={() => setLetterOpen('letter')}
             className='inline-flex min-h-12 w-full items-center justify-center gap-2.5 rounded-xl border border-amber-400 bg-amber-50 px-5 text-base font-semibold text-amber-950 hover:bg-amber-100 sm:w-auto dark:bg-amber-950/40 dark:text-amber-100 dark:hover:bg-amber-950'
           >
             <ScanText className='h-5 w-5 shrink-0' aria-hidden='true' />
             Nhập khách từ thư mời
+          </button>
+          <button
+            type='button'
+            onClick={() => setLetterOpen('manual')}
+            className='inline-flex min-h-12 w-full items-center justify-center gap-2.5 rounded-xl border border-border bg-card px-5 text-base font-semibold hover:bg-muted sm:w-auto'
+          >
+            <UserPlus className='h-5 w-5 shrink-0' aria-hidden='true' />
+            Thêm khách bằng tay
           </button>
           <GalaInvitationToggle />
         </div>
@@ -296,7 +308,8 @@ export default function GalaCheckInPage() {
 
       {letterOpen && (
         <GalaLetterDialog
-          onClose={() => setLetterOpen(false)}
+          mode={letterOpen}
+          onClose={() => setLetterOpen(null)}
           onSaved={(guest) => selectGuest(guest)}
         />
       )}
