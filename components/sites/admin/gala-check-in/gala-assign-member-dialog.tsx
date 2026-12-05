@@ -1,7 +1,7 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import { Check, Loader2, Search, X } from 'lucide-react';
+import { Check, Loader2, Search, X, UserPlus } from 'lucide-react';
 import { toast } from 'sonner';
 import {
   Dialog,
@@ -26,6 +26,8 @@ interface GalaAssignMemberDialogProps {
   target: Pick<GalaSeatTarget, 'seatId' | 'tableNo' | 'seatNo'>;
   onClose: () => void;
   onAssigned: (guest: GalaAdminGuest) => void;
+  /** Khách không phải thành viên ACTA: chuyển sang hộp thêm khách ngoài cho ghế này. */
+  onOutsideGuest?: () => void;
 }
 
 /** Super admin chọn ghế trống, gõ mã VN hoặc tên, chọn người là thông tin tự điền. */
@@ -33,6 +35,7 @@ export function GalaAssignMemberDialog({
   target,
   onClose,
   onAssigned,
+  onOutsideGuest,
 }: GalaAssignMemberDialogProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const { searchTerm, debouncedTerm, handleSearch } = useDebouncedSearch('', {
@@ -135,6 +138,28 @@ export function GalaAssignMemberDialog({
                   className='h-14 w-full rounded-xl border border-input bg-background pl-11 pr-4 text-lg outline-none focus-visible:ring-2 focus-visible:ring-ring'
                 />
               </div>
+              {onOutsideGuest && (
+                <button
+                  type='button'
+                  onClick={onOutsideGuest}
+                  disabled={assign.isPending}
+                  className='mt-3 flex min-h-12 w-full items-center gap-3 rounded-xl border border-dashed border-amber-400 px-3.5 py-2.5 text-left transition hover:bg-amber-50 disabled:opacity-50 dark:hover:bg-amber-950'
+                >
+                  <UserPlus
+                    className='h-5 w-5 shrink-0 text-amber-700 dark:text-amber-300'
+                    aria-hidden='true'
+                  />
+                  <span className='min-w-0 flex-1'>
+                    <span className='block text-base font-semibold'>
+                      Khách ngoài ACTA
+                    </span>
+                    <span className='block text-sm text-muted-foreground'>
+                      Không có mã VN: điền tay họ tên, SĐT, ảnh, hoặc đọc từ thư
+                      mời
+                    </span>
+                  </span>
+                </button>
+              )}
             </div>
             <SearchResults
               term={debouncedTerm.trim()}

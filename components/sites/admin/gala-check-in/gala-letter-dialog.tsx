@@ -41,6 +41,8 @@ interface GalaLetterDialogProps {
   onSaved?: (guest: GalaAdminGuest) => void;
   /** 'manual': mở sẵn chế độ điền tay, không cần ảnh thư. Mặc định đọc từ thư. */
   mode?: 'letter' | 'manual';
+  /** Tạo khách mới vào đúng ghế này (mở từ "Thêm người" ở ghế trống). */
+  initialSeat?: { seatId: string; tableNo: number };
 }
 
 const INPUT =
@@ -97,6 +99,7 @@ export function GalaLetterDialog({
   onClose,
   onSaved,
   mode = 'letter',
+  initialSeat,
 }: GalaLetterDialogProps) {
   // Đọc từ ảnh thư hoặc điền tay; đổi qua lại ngay trong hộp.
   const [useLetter, setUseLetter] = useState(mode === 'letter');
@@ -122,8 +125,10 @@ export function GalaLetterDialog({
   });
   const [portrait, setPortrait] = useState<File | null>(null);
   const [portraitPreview, setPortraitPreview] = useState<string | null>(null);
-  const [tableNo, setTableNo] = useState<number | null>(null);
-  const [seatId, setSeatId] = useState<string>('');
+  const [tableNo, setTableNo] = useState<number | null>(
+    initialSeat?.tableNo ?? null,
+  );
+  const [seatId, setSeatId] = useState<string>(initialSeat?.seatId ?? '');
   const letterInput = useRef<HTMLInputElement>(null);
   const portraitInput = useRef<HTMLInputElement>(null);
 

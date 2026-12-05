@@ -102,6 +102,11 @@ export default function GalaCheckInPage() {
       );
     }
   };
+  // Ghế trống chọn "Khách ngoài ACTA": mở hộp thêm khách đặt sẵn ghế đó.
+  const [outsideSeat, setOutsideSeat] = useState<{
+    seatId: string;
+    tableNo: number;
+  } | null>(null);
   const [letterOpen, setLetterOpen] = useState<'letter' | 'manual' | null>(
     null,
   );
@@ -358,6 +363,16 @@ export default function GalaCheckInPage() {
 
       {syncOpen && <GalaSeatSyncDialog onClose={() => setSyncOpen(false)} />}
 
+      {outsideSeat && (
+        <GalaLetterDialog
+          key={outsideSeat.seatId}
+          mode='manual'
+          initialSeat={outsideSeat}
+          onClose={() => setOutsideSeat(null)}
+          onSaved={(guest) => selectGuest(guest)}
+        />
+      )}
+
       {letterOpen && (
         <GalaLetterDialog
           mode={letterOpen}
@@ -372,6 +387,13 @@ export default function GalaCheckInPage() {
           target={assignTarget}
           onClose={() => setAssignTarget(null)}
           onAssigned={() => setAssignTarget(null)}
+          onOutsideGuest={() => {
+            setOutsideSeat({
+              seatId: assignTarget.seatId,
+              tableNo: assignTarget.tableNo,
+            });
+            setAssignTarget(null);
+          }}
         />
       )}
 
