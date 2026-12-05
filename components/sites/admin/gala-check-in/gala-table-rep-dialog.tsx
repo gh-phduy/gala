@@ -311,7 +311,7 @@ export function GalaTableRepDialog({
   const submit = async (clear = false) => {
     const name = clear ? '' : form.name.trim();
     if (!clear && !name) {
-      toast.error('Vui lòng nhập họ tên người đại diện.');
+      toast.error('Vui lòng nhập người hoặc đơn vị đại diện.');
       return;
     }
     try {
@@ -388,7 +388,7 @@ export function GalaTableRepDialog({
               Tìm người đại diện
               <span className='font-normal text-muted-foreground'>
                 {' '}
-                · mã VN hoặc tên
+                · mã VN, tên, hoặc gõ tên đơn vị (VD: Liên Minh ACTA)
               </span>
             </label>
             <div className='relative'>
@@ -415,6 +415,36 @@ export function GalaTableRepDialog({
 
             {searching ? (
               <div className='grid max-h-72 gap-3 overflow-y-auto rounded-xl border border-border p-2'>
+                {/* Đại diện là đơn vị hay tên không có trong ACTA: dùng nguyên chữ đã gõ. */}
+                <button
+                  type='button'
+                  disabled={busy}
+                  onClick={() => {
+                    setPerson(null);
+                    setForm((prev) => ({
+                      ...prev,
+                      name: term,
+                      jobTitle: '',
+                      company: '',
+                      phone: '',
+                    }));
+                    handleSearch('');
+                  }}
+                  className='flex min-h-12 w-full items-center gap-3 rounded-xl border border-dashed border-violet-500 px-3 py-2 text-left hover:bg-violet-50 disabled:opacity-50 dark:hover:bg-violet-950'
+                >
+                  <Crown
+                    className='h-5 w-5 shrink-0 text-violet-700 dark:text-violet-300'
+                    aria-hidden='true'
+                  />
+                  <span className='min-w-0 flex-1'>
+                    <span className='block truncate font-semibold'>
+                      Dùng “{term}” làm đại diện
+                    </span>
+                    <span className='block text-sm text-muted-foreground'>
+                      Gõ tay: đơn vị, nhóm hoặc người không có mã VN
+                    </span>
+                  </span>
+                </button>
                 {guestResults.length > 0 && (
                   <section>
                     <p className='px-2 pb-1 text-xs font-bold uppercase tracking-wide text-muted-foreground'>
@@ -484,8 +514,8 @@ export function GalaTableRepDialog({
                   guestResults.length === 0 &&
                   memberResults.length === 0 && (
                     <p className='px-2 py-3 text-sm text-muted-foreground'>
-                      Không thấy ai khớp “{term}”. Có thể gõ tay họ tên bên
-                      dưới.
+                      Không thấy ai trong ACTA khớp “{term}”. Bấm dòng tím ở
+                      trên để dùng nguyên chữ này làm đại diện.
                     </p>
                   )}
               </div>
@@ -558,7 +588,7 @@ export function GalaTableRepDialog({
             </div>
           )}
 
-          <Field id='rep-name' label='Họ tên người đại diện'>
+          <Field id='rep-name' label='Người hoặc đơn vị đại diện'>
             <input
               id='rep-name'
               value={form.name}
@@ -566,7 +596,7 @@ export function GalaTableRepDialog({
               maxLength={120}
               required
               autoComplete='off'
-              placeholder='VD: Nguyễn Văn An'
+              placeholder='VD: Nguyễn Văn An, hoặc Liên Minh ACTA'
               className={INPUT}
             />
           </Field>
