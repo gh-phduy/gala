@@ -20,6 +20,7 @@ import { galaTableGridCell } from '@/lib/gala-venue';
 import { GalaTableRepDialog } from './gala-table-rep-dialog';
 import { GalaClearTableDialog } from './gala-clear-table-dialog';
 import { GalaTableSheet } from './gala-table-sheet';
+import { GalaFloorplanSearch } from './gala-floorplan-search';
 
 interface GalaLiveFloorplanTabProps {
   onSelectGuest: (guest: GalaAdminGuest) => void;
@@ -77,6 +78,25 @@ export function GalaLiveFloorplanTab({
   const [repTableNo, setRepTableNo] = useState<number | null>(null);
   // Bàn đang hỏi xác nhận "Xóa hết khách".
   const [clearTableNo, setClearTableNo] = useState<number | null>(null);
+  // Bàn vừa chọn từ ô tìm: cuộn tới và nháy viền vài giây.
+  const [flashTableNo, setFlashTableNo] = useState<number | null>(null);
+  const goToTable = (tableNo: number) => {
+    setFilter('all');
+    if (isMobile) {
+      setOpenTableNo(tableNo);
+      return;
+    }
+    setFlashTableNo(tableNo);
+    window.setTimeout(() => {
+      document
+        .getElementById(`gala-table-card-${tableNo}`)
+        ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 50);
+    window.setTimeout(
+      () => setFlashTableNo((cur) => (cur === tableNo ? null : cur)),
+      3000,
+    );
+  };
   const adminRepOf = (tableNo: number) =>
     repsQuery.data?.reps.find((rep) => rep.tableNo === tableNo) ?? null;
 
@@ -155,6 +175,12 @@ export function GalaLiveFloorplanTab({
 
   return (
     <div className='space-y-3 sm:space-y-4 md:rounded-2xl md:border md:border-border md:bg-card md:p-6'>
+      <GalaFloorplanSearch
+        tables={tables}
+        onPickSeat={(seat) => void handleSeatClick(seat)}
+        onPickTable={goToTable}
+      />
+
       <GalaFilterButtons<TableFilter>
         label='Lọc bàn'
         value={filter}
@@ -295,7 +321,12 @@ export function GalaLiveFloorplanTab({
             return (
               <div
                 key={table.no}
-                className='rounded-xl border border-border bg-background p-2.5'
+                id={`gala-table-card-${table.no}`}
+                className={`rounded-xl border bg-background p-2.5 transition ${
+                  flashTableNo === table.no
+                    ? 'border-amber-400 ring-4 ring-amber-400/60'
+                    : 'border-border'
+                }`}
                 style={{
                   gridColumn: cell.col < 3 ? cell.col + 1 : cell.col + 2,
                   gridRow: `${cell.row * 2 + (cell.staggered ? 2 : 1)} / span 2`,
