@@ -225,6 +225,10 @@ const PUBLIC = '/api/gala-events';
 /** Bản lưu tạm sơ đồ công khai theo slug (mỗi isolate một bản). */
 const LAYOUT_CACHE_MS = 5_000;
 const layoutCache = new Map<string, { body: string; at: number }>();
+// Trang admin (danh sách khách, đại diện bàn…) cũng tự tải lại liên tục: lưu tạm
+// theo token + URL, nên chỉ đúng người đã được duyệt mới nhận lại bản lưu.
+const ADMIN_CACHE_MS = 5_000;
+const adminCache = new Map<string, { body: string; at: number }>();
 const SEATING_BY_ORGANIZER =
   'Chỗ ngồi tại Đại hội do Ban tổ chức sắp xếp. Quý vị vui lòng nhắn Zalo Ban tổ chức 0912.880.330.';
 const ADMIN = '/api/admin/gala-events';
@@ -623,9 +627,30 @@ export default {
         }
         return res;
       }
+      const token = request.headers.get('authorization') ?? '';
+      if (request.method === 'GET' && token && /^\/api\/admin\/gala-events\/[^/]+\/(guests|table-reps)\/?$/.test(url.pathname)) {
+        const key = `${token} ${url.pathname}${url.search}`;
+        const hit = adminCache.get(key);
+        if (hit && Date.now() - hit.at < ADMIN_CACHE_MS) {
+          return new Response(hit.body, {
+            headers: { 'Content-Type': 'application/json; charset=utf-8', ...NO_STORE },
+          });
+        }
+        const res = await handleApi(request, env, url);
+        if (res.ok) {
+          const body = await res.text();
+          adminCache.set(key, { body, at: Date.now() });
+          if (adminCache.size > 300) adminCache.delete(adminCache.keys().next().value as string);
+          return new Response(body, { status: res.status, headers: res.headers });
+        }
+        return res;
+      }
       const res = await handleApi(request, env, url);
-      // Admin vừa thay đổi gì thì lần hỏi sơ đồ sau đọc lại DB ngay.
-      if (request.method !== 'GET' && url.pathname.startsWith(ADMIN)) layoutCache.clear();
+      // Có thay đổi thì lần hỏi sau đọc lại DB ngay.
+      if (request.method !== 'GET') {
+        layoutCache.clear();
+        adminCache.clear();
+      }
       return res;
     }
     // /thiep/<slug> (và link cũ /dai-hoi-5-12/thiep/<slug> của acta-social):

@@ -60,7 +60,7 @@ export function useAdminGalaGuests(
     queryFn: () => api.listGuests(query, slug),
     enabled: Boolean(accessToken),
     placeholderData: keepPreviousData,
-    refetchInterval: 12_000,
+    refetchInterval: 30_000,
   });
 }
 
@@ -70,7 +70,7 @@ export function useAdminGalaFloorplan(slug: string = GALA_DEFAULT_SLUG) {
     queryKey: galaCheckInKeys.floorplan(slug),
     queryFn: () => api.getFloorplanLayout(slug),
     enabled: Boolean(accessToken),
-    refetchInterval: 10_000,
+    refetchInterval: 20_000,
   });
 }
 

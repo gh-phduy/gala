@@ -28,7 +28,7 @@ export function useGalaEventLayout(slug: string = GALA_DEFAULT_SLUG) {
     queryKey: galaEventKeys.layout(slug),
     queryFn: () => galaEventApi.getLayout(slug),
     staleTime: 10_000,
-    refetchInterval: 15_000,
+    refetchInterval: 30_000,
     refetchOnWindowFocus: true,
   });
 }
