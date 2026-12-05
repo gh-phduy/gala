@@ -24,7 +24,7 @@ export class ConfirmGalaCheckInDto {
   })
   seatId!: string;
 
-  /** Bắt buộc khi hệ thống có SĐT của khách; service tự đối chiếu lại. */
+  /** Không bắt buộc; có gửi thì service đối chiếu với SĐT trên vé. */
   @IsOptional()
   @IsString()
   @MaxLength(30)

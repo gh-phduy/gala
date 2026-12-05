@@ -185,7 +185,12 @@ export class GalaCheckInService {
         (await this.galaEventService.resolveTicketPhones(tx, [seat])).get(
           seat.id,
         ) ?? '';
-      if (ticketPhone && !isSameGalaPhone(dto.phoneNumber, ticketPhone)) {
+      // Từ 05/12/2026 xác nhận có mặt không bắt buộc SĐT; có gõ số thì vẫn đối chiếu.
+      if (
+        ticketPhone &&
+        dto.phoneNumber?.trim() &&
+        !isSameGalaPhone(dto.phoneNumber, ticketPhone)
+      ) {
         throw new BadRequestException(
           'Số điện thoại không khớp với khách tại ghế này. Vui lòng kiểm tra lại thiệp.',
         );

@@ -146,7 +146,8 @@ export function GalaGuestVerifyDialog({
 
   const handleConfirm = async (e: FormEvent) => {
     e.preventDefault();
-    if (isPending || (needsPhone && !phoneNumber)) return;
+    // SĐT không bắt buộc: gõ thì máy chủ đối chiếu, bỏ trống vẫn xác nhận được.
+    if (isPending) return;
     const audioCtx = unlockAudioContext();
     try {
       const res = await confirmMutation.mutateAsync({
@@ -256,7 +257,11 @@ export function GalaGuestVerifyDialog({
                   htmlFor='gala-verify-phone'
                   className='text-lg font-semibold'
                 >
-                  Nhập số điện thoại trên thiệp
+                  Số điện thoại trên thiệp
+                  <span className='text-base font-normal text-muted-foreground'>
+                    {' '}
+                    · không bắt buộc
+                  </span>
                 </label>
                 <input
                   id='gala-verify-phone'
@@ -427,7 +432,7 @@ export function GalaGuestVerifyDialog({
               <button
                 type='submit'
                 form={FORM_ID}
-                disabled={isPending || (needsPhone && !phoneNumber)}
+                disabled={isPending}
                 className='inline-flex min-h-16 w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 text-lg font-bold text-white transition hover:bg-emerald-700 disabled:opacity-50'
               >
                 <CheckCircle2 className='h-6 w-6 shrink-0' aria-hidden='true' />
