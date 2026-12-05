@@ -221,6 +221,10 @@ async function requireSuperAdmin(ctx: Ctx): Promise<{ admin: ActaProfile; token:
 }
 
 const PUBLIC = '/api/gala-events';
+
+/** Bản lưu tạm sơ đồ công khai theo slug (mỗi isolate một bản). */
+const LAYOUT_CACHE_MS = 5_000;
+const layoutCache = new Map<string, { body: string; at: number }>();
 const SEATING_BY_ORGANIZER =
   'Chỗ ngồi tại Đại hội do Ban tổ chức sắp xếp. Quý vị vui lòng nhắn Zalo Ban tổ chức 0912.880.330.';
 const ADMIN = '/api/admin/gala-events';
@@ -242,10 +246,10 @@ const routes: Array<[string, string, Handler]> = [
     const user = await optionalMember(ctx);
     return ctx.services.galaEvent.getActivePopup(user?.id);
   }],
-  ['GET', `${PUBLIC}/:slug/layout`, async (ctx) => {
-    const user = await optionalMember(ctx);
-    return ctx.services.galaEvent.getLayout(ctx.params.slug, user?.id);
-  }],
+  // Không còn đăng nhập hội viên: sơ đồ như nhau cho mọi người, nên không hỏi
+  // ACTA và lưu tạm được (xem layoutCache trong fetch).
+  ['GET', `${PUBLIC}/:slug/layout`, async (ctx) =>
+    ctx.services.galaEvent.getLayout(ctx.params.slug)],
   ['GET', `${PUBLIC}/:slug/my-invitation`, async (ctx) => {
     const user = await requireMember(ctx);
     return ctx.services.galaEvent.getMyInvitation(ctx.params.slug, user.id);
@@ -601,7 +605,28 @@ export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
     if (url.pathname.startsWith('/api/')) {
-      return handleApi(request, env, url);
+      // Sơ đồ công khai được hỏi liên tục (khách 15 giây, admin 10 giây/lần) và
+      // gói Free chỉ cho 10ms CPU mỗi yêu cầu: trả bản lưu tạm trong isolate.
+      const layoutSlug = /^\/api\/gala-events\/([^/]+)\/layout\/?$/.exec(url.pathname)?.[1];
+      if (request.method === 'GET' && layoutSlug) {
+        const hit = layoutCache.get(layoutSlug);
+        if (hit && Date.now() - hit.at < LAYOUT_CACHE_MS) {
+          return new Response(hit.body, {
+            headers: { 'Content-Type': 'application/json; charset=utf-8', ...NO_STORE },
+          });
+        }
+        const res = await handleApi(request, env, url);
+        if (res.ok) {
+          const body = await res.text();
+          layoutCache.set(layoutSlug, { body, at: Date.now() });
+          return new Response(body, { status: res.status, headers: res.headers });
+        }
+        return res;
+      }
+      const res = await handleApi(request, env, url);
+      // Admin vừa thay đổi gì thì lần hỏi sơ đồ sau đọc lại DB ngay.
+      if (request.method !== 'GET' && url.pathname.startsWith(ADMIN)) layoutCache.clear();
+      return res;
     }
     // /thiep/<slug> (và link cũ /dai-hoi-5-12/thiep/<slug> của acta-social):
     // chuyển sang /thiep?ma=<slug> vì trang tĩnh không có tham số động.
