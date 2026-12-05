@@ -11,9 +11,15 @@ import {
   Phone,
   Search,
   Store,
+  Loader2,
+  PhoneIncoming,
 } from 'lucide-react';
 import { usePermissionContext } from '@/contexts/permission-context';
-import { useAdminGalaGuests } from '@/hooks/queries/admin/gala-check-in/gala-check-in-queries';
+import {
+  useAdminGalaGuests,
+  useFillGalaActaPhones,
+} from '@/hooks/queries/admin/gala-check-in/gala-check-in-queries';
+import { toast } from 'sonner';
 import type {
   GalaAdminGuest,
   GalaSeatTarget,
@@ -66,6 +72,36 @@ export default function GalaCheckInPage() {
   const [seatTarget, setSeatTarget] = useState<GalaSeatTarget | null>(null);
   const [syncOpen, setSyncOpen] = useState(false);
   // Thêm khách: từ ảnh thư mời hoặc điền tay.
+  // Khách có mã VN chưa có SĐT: hỏi ACTA từng lượt 15 khách tới khi hết.
+  const fillPhones = useFillGalaActaPhones();
+  const fillAllPhones = async () => {
+    let found = 0;
+    let remaining = 0;
+    // Khách đã hỏi mà ACTA không có số vẫn đứng đầu danh sách: lượt sau bỏ qua.
+    let skip = 0;
+    try {
+      for (let round = 0; round < 40; round += 1) {
+        const res = await fillPhones.mutateAsync({ skip });
+        found += res.found;
+        remaining = res.remaining;
+        if (res.checked === 0) break;
+        skip += res.checked - res.found;
+      }
+      toast.success(
+        found > 0
+          ? `Đã lấy được SĐT cho ${found} khách.${remaining ? ` Còn ${remaining} khách ACTA cũng chưa có số.` : ''}`
+          : remaining
+            ? `Không lấy thêm được số nào. ${remaining} khách có mã VN mà tài khoản ACTA chưa có số.`
+            : 'Khách có mã VN đều đã có SĐT.',
+      );
+    } catch (err: unknown) {
+      toast.error(
+        err instanceof Error
+          ? err.message
+          : 'Chưa lấy được SĐT. Vui lòng thử lại.',
+      );
+    }
+  };
   const [letterOpen, setLetterOpen] = useState<'letter' | 'manual' | null>(
     null,
   );
@@ -268,6 +304,22 @@ export default function GalaCheckInPage() {
           >
             <UserPlus className='h-5 w-5 shrink-0' aria-hidden='true' />
             Thêm khách bằng tay
+          </button>
+          <button
+            type='button'
+            onClick={() => void fillAllPhones()}
+            disabled={fillPhones.isPending}
+            className='inline-flex min-h-12 w-full items-center justify-center gap-2.5 rounded-xl border border-border bg-card px-5 text-base font-semibold hover:bg-muted disabled:opacity-60 sm:w-auto'
+          >
+            {fillPhones.isPending ? (
+              <Loader2
+                className='h-5 w-5 shrink-0 animate-spin'
+                aria-hidden='true'
+              />
+            ) : (
+              <PhoneIncoming className='h-5 w-5 shrink-0' aria-hidden='true' />
+            )}
+            {fillPhones.isPending ? 'Đang lấy SĐT…' : 'Lấy SĐT từ ACTA'}
           </button>
           <GalaInvitationToggle />
         </div>

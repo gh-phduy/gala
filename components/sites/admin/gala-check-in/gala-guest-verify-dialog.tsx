@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import {
   AlertTriangle,
   ArrowLeftRight,
@@ -21,6 +21,7 @@ import {
 } from '@/components/ui/dialog';
 import {
   useConfirmGalaCheckIn,
+  useFillGalaActaPhones,
   useUndoGalaCheckIn,
 } from '@/hooks/queries/admin/gala-check-in/gala-check-in-queries';
 import type { GalaAdminGuest } from '@/types/admin/gala-check-in.type';
@@ -118,6 +119,26 @@ export function GalaGuestVerifyDialog({
 
   const seatLabel = formatGalaSeat(guest);
   const hasPhone = Boolean(guest.phoneNumber);
+
+  // Có mã VN mà chưa có SĐT: tự hỏi ACTA một lần khi mở khách (Super admin).
+  const fillPhone = useFillGalaActaPhones();
+  const askedSeatRef = useRef<string | null>(null);
+  const canFillPhone =
+    canManageSeat && !hasPhone && Boolean(guest.actaCode) && !guest.checkedIn;
+  useEffect(() => {
+    if (!canFillPhone || askedSeatRef.current === guest.seatId) return;
+    askedSeatRef.current = guest.seatId;
+    fillPhone.mutate(guest.seatId, {
+      onSuccess: (res) => {
+        if (res.guest?.phoneNumber) {
+          setGuest(res.guest);
+          toast.success(`Đã lấy SĐT của ${res.guest.fullName} từ ACTA.`);
+        }
+      },
+    });
+  }, [canFillPhone, guest.seatId, fillPhone]);
+  const phoneNotOnActa =
+    canFillPhone && fillPhone.isSuccess && !fillPhone.data?.guest?.phoneNumber;
   // Mở từ danh sách hoặc sơ đồ thì chưa nhập số: phải nhập theo thiệp ở đây.
   const needsPhone = hasPhone && !lookupPhone && !guest.checkedIn;
   const phoneNumber = lookupPhone || typedPhone.trim();
@@ -271,11 +292,18 @@ export function GalaGuestVerifyDialog({
               <dt className='text-sm text-muted-foreground'>Số điện thoại</dt>
               <dd className='text-lg font-bold tabular-nums'>
                 {!hasPhone
-                  ? 'Chưa có'
+                  ? fillPhone.isPending
+                    ? 'Đang lấy từ ACTA…'
+                    : 'Chưa có'
                   : needsPhone
                     ? maskGalaPhone(guest.phoneNumber)
                     : guest.phoneNumber}
               </dd>
+              {phoneNotOnActa && (
+                <dd className='text-xs text-muted-foreground'>
+                  Tài khoản ACTA cũng chưa có số
+                </dd>
+              )}
               {lookupPhone && hasPhone && !guest.checkedIn && (
                 <dd className='flex items-center justify-center gap-1 text-sm font-semibold text-emerald-700 dark:text-emerald-300'>
                   <CheckCircle2 className='h-4 w-4' aria-hidden='true' />

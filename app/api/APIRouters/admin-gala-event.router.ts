@@ -22,6 +22,7 @@ export const admin_gala_event = {
   createGuest: (slug: string) => `/admin/gala-events/${slug}/guests/create`,
   updateGuestInfo: (slug: string) =>
     `/admin/gala-events/${slug}/guests/update-info`,
+  actaPhones: (slug: string) => `/admin/gala-events/${slug}/guests/acta-phones`,
   guests: (slug: string) => `/admin/gala-events/${slug}/guests`,
   guest: (slug: string, seatId: string) =>
     `/admin/gala-events/${slug}/guests/${seatId}`,

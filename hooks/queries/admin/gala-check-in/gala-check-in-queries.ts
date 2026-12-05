@@ -113,6 +113,22 @@ export function useCreateGalaGuest(slug: string = GALA_DEFAULT_SLUG) {
   });
 }
 
+export function useFillGalaActaPhones(slug: string = GALA_DEFAULT_SLUG) {
+  const { api } = useAdminGalaApi();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input?: string | { skip: number }) =>
+      typeof input === 'string'
+        ? api.fillActaPhones(input, slug)
+        : api.fillActaPhones(undefined, slug, input?.skip ?? 0),
+    onSuccess: (res) => {
+      if (res.found > 0) {
+        queryClient.invalidateQueries({ queryKey: galaCheckInKeys.all });
+      }
+    },
+  });
+}
+
 export function useUpdateGalaGuestInfo(slug: string = GALA_DEFAULT_SLUG) {
   const { api } = useAdminGalaApi();
   const queryClient = useQueryClient();

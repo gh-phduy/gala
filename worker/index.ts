@@ -37,6 +37,8 @@ import {
   UpdateGalaGuestInfoDto,
 } from './gala/dto/admin-gala-guest-letter.dto';
 import { readGalaLetter } from './gala/gala-letter-reader';
+import { fillGalaActaPhones } from './gala/gala-acta-phone.util';
+import { GALA_SEAT_ID_PATTERN } from './gala/constants/gala-event.constants';
 import { GalaEventService } from './gala/services/gala-event.service';
 import { GalaCheckInService } from './gala/services/gala-check-in.service';
 import { GalaGuestBookingService } from './gala/services/gala-guest-booking.service';
@@ -384,6 +386,34 @@ const routes: Array<[string, string, Handler]> = [
       photo,
     );
     return ctx.services.checkIn.getAdminGuest(ctx.params.slug, seatId);
+  }],
+  // Khách có mã VN chưa có SĐT: lấy từ api.acta.vn. Có seatId thì chỉ khách
+  // đó và trả lại khách; không có thì một lượt GALA_ACTA_PHONE_BATCH khách, bỏ
+  // qua `skip` khách đầu (đã hỏi mà ACTA không có số).
+  ['POST', `${ADMIN}/:slug/guests/acta-phones`, async (ctx) => {
+    const { token } = await requireSuperAdmin(ctx);
+    const body = (await readJson(ctx.request)) as { seatId?: unknown; skip?: unknown };
+    const seatId =
+      typeof body.seatId === 'string' && GALA_SEAT_ID_PATTERN.test(body.seatId)
+        ? body.seatId.toUpperCase()
+        : undefined;
+    const event = await ctx.services.galaEvent.findEventOrThrow(ctx.params.slug);
+    if (isDevToken(ctx, token)) {
+      // Trên máy không có tài khoản ACTA thật để hỏi.
+      return { checked: 0, found: 0, remaining: 0 };
+    }
+    const result = await fillGalaActaPhones({
+      prisma: ctx.prisma,
+      acta: ctx.services.acta,
+      galaEvent: ctx.services.galaEvent,
+      adminToken: token,
+      eventId: event.id,
+      seatId,
+      skip: typeof body.skip === 'number' ? body.skip : 0,
+    });
+    if (!seatId) return result;
+    const { guest } = await ctx.services.checkIn.getAdminGuest(ctx.params.slug, seatId);
+    return { ...result, guest };
   }],
   ['POST', `${ADMIN}/:slug/guests/update-info`, async (ctx) => {
     const { admin } = await requireSuperAdmin(ctx);

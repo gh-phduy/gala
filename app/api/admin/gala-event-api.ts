@@ -270,6 +270,33 @@ export class AdminGalaEventApi {
     return res.data;
   }
 
+  /**
+   * Chỉ Super admin. Khách có mã VN chưa có SĐT: lấy từ ACTA. Có seatId thì chỉ
+   * khách đó (trả kèm khách); không có thì một lượt tối đa 15 khách.
+   */
+  async fillActaPhones(
+    seatId?: string,
+    slug: string = GALA_DEFAULT_SLUG,
+    skip = 0,
+  ): Promise<{
+    checked: number;
+    found: number;
+    remaining: number;
+    guest?: GalaAdminGuest;
+  }> {
+    const res = await api.post<{
+      checked: number;
+      found: number;
+      remaining: number;
+      guest?: GalaAdminGuest;
+    }>(APIRouters.admin_gala_event.actaPhones(slug), {
+      data: seatId ? { seatId } : { skip },
+      ...this.tokens,
+      timeout: 90_000,
+    });
+    return res.data;
+  }
+
   /** Chỉ Super admin. Bổ sung "khách mời của …" cho khách đã có chỗ. */
   async updateGuestInfo(
     payload: UpdateGalaGuestInfoPayload,
