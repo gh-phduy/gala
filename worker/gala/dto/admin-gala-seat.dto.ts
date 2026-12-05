@@ -1,4 +1,13 @@
-import { IsOptional, IsString, Length, Matches } from 'class-validator';
+import { Type } from 'class-transformer';
+import {
+  IsInt,
+  IsOptional,
+  IsString,
+  Length,
+  Matches,
+  Max,
+  Min,
+} from 'class-validator';
 import {
   GALA_GUEST_KEY_PATTERN,
   GALA_SEAT_ID_PATTERN,
@@ -48,4 +57,13 @@ export class AssignGalaMemberDto {
   @IsString()
   @Length(1, 64, { message: 'Vui lòng chọn thành viên.' })
   userId!: string;
+}
+
+/** Super admin xóa hết khách của một bàn (khách đã có mặt được giữ lại). */
+export class ClearGalaTableDto {
+  @Type(() => Number)
+  @IsInt({ message: 'Số bàn không hợp lệ.' })
+  @Min(1, { message: 'Số bàn không hợp lệ.' })
+  @Max(99, { message: 'Số bàn không hợp lệ.' })
+  tableNo!: number;
 }

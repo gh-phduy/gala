@@ -25,6 +25,7 @@ import {
   SearchGalaMembersDto,
 } from '../dto/admin-gala-seat.dto';
 import { UpdateGalaGuestInfoDto } from '../dto/admin-gala-guest-letter.dto';
+import { ClearGalaTableDto } from '../dto/admin-gala-seat.dto';
 import {
   MEMBER_SELECT,
   memberSeatFields,
@@ -179,6 +180,52 @@ export class GalaSeatAdminService {
       `Super admin ${adminId} bổ sung thông tin khách ${seatId} (${slug})`,
     );
     return this.checkInService.getAdminGuest(slug, seatId);
+  }
+
+  /**
+   * Xóa hết khách của một bàn như "Xóa chỗ" từng ghế: thiệp hết hiệu lực, ghế
+   * trống lại. Khách đã có mặt được giữ lại (phải hoàn tác có mặt trước). Đại
+   * diện bàn và ghế đang giữ (chưa có khách) không đổi.
+   */
+  async clearTable(
+    slug: string,
+    adminId: string,
+    dto: ClearGalaTableDto,
+  ): Promise<{ cleared: number; keptCheckedIn: number }> {
+    const event = await this.galaEventService.findEventOrThrow(slug);
+    const ids = (
+      await this.prisma.galaEventSeat.findMany({
+        where: { eventId: event.id, tableNo: dto.tableNo },
+        select: { id: true },
+      })
+    ).map((seat) => seat.id);
+    if (ids.length === 0) {
+      throw new NotFoundException('Không tìm thấy bàn này.');
+    }
+
+    const result = await this.prisma.$transaction(async (tx) => {
+      const seats = await this.lockSeats(tx, event.id, ids);
+      const taken = [...seats.values()].filter((seat) => seat.registered);
+      const clear = taken.filter((seat) => !seat.checkedInAt).map((s) => s.id);
+      if (clear.length) {
+        await tx.galaInvitation.deleteMany({
+          where: { eventId: event.id, seatId: { in: clear } },
+        });
+        await tx.galaEventSeat.updateMany({
+          where: { eventId: event.id, id: { in: clear } },
+          data: EMPTY_SEAT,
+        });
+      }
+      return {
+        cleared: clear.length,
+        keptCheckedIn: taken.length - clear.length,
+      };
+    });
+
+    this.logger.log(
+      `Super admin ${adminId} xóa ${result.cleared} khách của bàn ${dto.tableNo} (${slug})`,
+    );
+    return result;
   }
 
   /**

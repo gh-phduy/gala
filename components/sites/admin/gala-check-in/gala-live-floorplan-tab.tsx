@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Crown, Plus, RefreshCw } from 'lucide-react';
+import { Crown, Plus, RefreshCw, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import {
   useAdminGalaFloorplan,
@@ -18,6 +18,7 @@ import type {
 import { GalaFilterButtons } from './gala-filter-buttons';
 import { galaTableGridCell } from '@/lib/gala-venue';
 import { GalaTableRepDialog } from './gala-table-rep-dialog';
+import { GalaClearTableDialog } from './gala-clear-table-dialog';
 import { GalaTableSheet } from './gala-table-sheet';
 
 interface GalaLiveFloorplanTabProps {
@@ -74,6 +75,8 @@ export function GalaLiveFloorplanTab({
   const canEditReps = Boolean(onAssignSeat);
   const repsQuery = useAdminGalaTableReps();
   const [repTableNo, setRepTableNo] = useState<number | null>(null);
+  // Bàn đang hỏi xác nhận "Xóa hết khách".
+  const [clearTableNo, setClearTableNo] = useState<number | null>(null);
   const adminRepOf = (tableNo: number) =>
     repsQuery.data?.reps.find((rep) => rep.tableNo === tableNo) ?? null;
 
@@ -302,11 +305,24 @@ export function GalaLiveFloorplanTab({
                   <span className='font-bold'>
                     Bàn {String(table.no).padStart(2, '0')}
                   </span>
-                  <span
-                    className='tabular-nums text-muted-foreground'
-                    title='Đã có mặt / đã đăng ký'
-                  >
-                    {present}/{taken}
+                  <span className='flex items-center gap-1'>
+                    <span
+                      className='tabular-nums text-muted-foreground'
+                      title='Đã có mặt / đã đăng ký'
+                    >
+                      {present}/{taken}
+                    </span>
+                    {canEditReps && taken > 0 && !movingGuest && (
+                      <button
+                        type='button'
+                        onClick={() => setClearTableNo(table.no)}
+                        title={`Xóa hết khách của bàn ${table.no}`}
+                        aria-label={`Xóa hết khách của bàn ${table.no}`}
+                        className='inline-flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground hover:bg-red-50 hover:text-red-700 dark:hover:bg-red-950 dark:hover:text-red-300'
+                      >
+                        <Trash2 className='h-4 w-4' aria-hidden='true' />
+                      </button>
+                    )}
                   </span>
                 </div>
                 <TableRepButton
@@ -378,6 +394,11 @@ export function GalaLiveFloorplanTab({
           canAssign={Boolean(onAssignSeat)}
           canEditRep={canEditReps}
           onEditRep={() => setRepTableNo(tables[openIndex].no)}
+          onClearTable={
+            canEditReps && !movingGuest
+              ? () => setClearTableNo(tables[openIndex].no)
+              : undefined
+          }
           loadingSeatId={loadGuest.isPending ? loadGuest.variables : undefined}
           onPickSeat={(seat) => void handleSeatClick(seat)}
           onPrevious={
@@ -393,6 +414,15 @@ export function GalaLiveFloorplanTab({
           onClose={() => setOpenTableNo(null)}
         />
       )}
+
+      {clearTableNo !== null &&
+        tables.some((table) => table.no === clearTableNo) && (
+          <GalaClearTableDialog
+            key={clearTableNo}
+            table={tables.find((table) => table.no === clearTableNo)!}
+            onClose={() => setClearTableNo(null)}
+          />
+        )}
 
       {repTable && (
         <GalaTableRepDialog

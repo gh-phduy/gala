@@ -7,6 +7,7 @@ import {
   Loader2,
   Pencil,
   Plus,
+  Trash2,
   X,
 } from 'lucide-react';
 import {
@@ -31,6 +32,8 @@ interface GalaTableSheetProps {
   /** Super admin: điền hoặc sửa đại diện bàn. */
   canEditRep?: boolean;
   onEditRep?: () => void;
+  /** Super admin: xóa hết khách của bàn (có hỏi lại). */
+  onClearTable?: () => void;
   loadingSeatId?: string;
   onPickSeat: (seat: GalaPublicLayoutSeat) => void;
   onPrevious?: () => void;
@@ -49,6 +52,7 @@ export function GalaTableSheet({
   canAssign = false,
   canEditRep = false,
   onEditRep,
+  onClearTable,
   loadingSeatId,
   onPickSeat,
   onPrevious,
@@ -163,6 +167,18 @@ export function GalaTableSheet({
             </li>
           ))}
         </ul>
+        {onClearTable && counts.taken > 0 && (
+          <div className='shrink-0 border-t border-border px-4 py-3'>
+            <button
+              type='button'
+              onClick={onClearTable}
+              className='inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-red-700 px-4 text-base font-semibold text-red-700 hover:bg-red-50 dark:text-red-300 dark:hover:bg-red-950'
+            >
+              <Trash2 className='h-5 w-5' aria-hidden='true' />
+              Xóa hết khách của bàn
+            </button>
+          </div>
+        )}
       </DialogContent>
     </Dialog>
   );

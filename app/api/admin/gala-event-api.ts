@@ -99,6 +99,18 @@ export class AdminGalaEventApi {
     return res.data;
   }
 
+  /** Chỉ Super admin. Xóa hết khách của bàn; khách đã có mặt được giữ lại. */
+  async clearTable(
+    tableNo: number,
+    slug: string = GALA_DEFAULT_SLUG,
+  ): Promise<{ cleared: number; keptCheckedIn: number }> {
+    const res = await api.post<{ cleared: number; keptCheckedIn: number }>(
+      APIRouters.admin_gala_event.clearTable(slug),
+      { data: { tableNo }, ...this.tokens },
+    );
+    return res.data;
+  }
+
   /** Chỉ Super admin; máy chủ kiểm lại vai trò. */
   async releaseSeat(
     payload: ReleaseGalaSeatPayload,

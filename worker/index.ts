@@ -20,6 +20,7 @@ import {
 import {
   AssignGalaMemberDto,
   ChangeGalaSeatDto,
+  ClearGalaTableDto,
   ReleaseGalaSeatDto,
   SearchGalaMembersDto,
 } from './gala/dto/admin-gala-seat.dto';
@@ -289,6 +290,11 @@ const routes: Array<[string, string, Handler]> = [
     const { admin } = await requireSuperAdmin(ctx);
     const dto = await validateDto(ChangeGalaSeatDto, await readJson(ctx.request));
     return ctx.services.seatAdmin.changeSeat(ctx.params.slug, admin.id, dto);
+  }],
+  ['POST', `${ADMIN}/:slug/tables/clear`, async (ctx) => {
+    const { admin } = await requireSuperAdmin(ctx);
+    const dto = await validateDto(ClearGalaTableDto, await readJson(ctx.request));
+    return ctx.services.seatAdmin.clearTable(ctx.params.slug, admin.id, dto);
   }],
   ['POST', `${ADMIN}/:slug/release-seat`, async (ctx) => {
     const { admin } = await requireSuperAdmin(ctx);

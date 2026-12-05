@@ -4,6 +4,7 @@ export const admin_gala_event = {
     `/admin/gala-events/${slug}/confirm-check-in`,
   undoCheckIn: (slug: string) => `/admin/gala-events/${slug}/undo-check-in`,
   changeSeat: (slug: string) => `/admin/gala-events/${slug}/change-seat`,
+  clearTable: (slug: string) => `/admin/gala-events/${slug}/tables/clear`,
   releaseSeat: (slug: string) => `/admin/gala-events/${slug}/release-seat`,
   invitationEnabled: (slug: string) =>
     `/admin/gala-events/${slug}/invitation-enabled`,

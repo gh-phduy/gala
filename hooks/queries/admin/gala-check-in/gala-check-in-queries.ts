@@ -249,6 +249,17 @@ export function useChangeGalaSeat(slug: string = GALA_DEFAULT_SLUG) {
   });
 }
 
+export function useClearGalaTable(slug: string = GALA_DEFAULT_SLUG) {
+  const { api } = useAdminGalaApi();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (tableNo: number) => api.clearTable(tableNo, slug),
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: galaCheckInKeys.all });
+    },
+  });
+}
+
 export function useReleaseGalaSeat(slug: string = GALA_DEFAULT_SLUG) {
   const { api } = useAdminGalaApi();
   const queryClient = useQueryClient();
