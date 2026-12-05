@@ -33,7 +33,7 @@ class GalaGuestExtraDto {
 }
 
 /**
- * Super admin tạo chỗ cho khách từ thư mời: ghế trống, họ tên, SĐT (để soát vé),
+ * Super admin tạo chỗ cho khách (điền tay hoặc từ thư mời): ghế trống và họ tên; SĐT,
  * chức vụ, doanh nghiệp, người mời. Ảnh chân dung (tùy chọn) đi kèm ở `photo`.
  */
 export class AdminCreateGalaGuestDto extends GalaGuestExtraDto {
@@ -42,21 +42,22 @@ export class AdminCreateGalaGuestDto extends GalaGuestExtraDto {
   })
   seatId!: string;
 
+  // Chỉ bắt buộc họ tên; mọi ô khác bổ sung sau cũng được.
   @Transform(tidy)
-  @Matches(/^\p{L}[\p{L}\p{M} .'’-]{1,119}$/u, {
-    message: 'Vui lòng nhập họ và tên, chỉ dùng chữ cái.',
-  })
+  @IsString()
+  @Matches(/\S/, { message: 'Vui lòng nhập họ tên khách.' })
+  @MaxLength(120, { message: 'Họ tên tối đa 120 ký tự.' })
   fullName!: string;
 
-  @Transform(({ value }: { value: unknown }) =>
-    typeof value === 'string'
-      ? (normalizeVietnamesePhone(value) ?? value)
-      : value,
-  )
-  @Matches(/^0[35789]\d{8}$/, {
-    message: 'Vui lòng nhập số di động đủ 10 số để soát vé.',
+  @IsOptional()
+  @Transform(({ value }: { value: unknown }) => {
+    if (typeof value !== 'string' || value.trim() === '') return undefined;
+    return normalizeVietnamesePhone(value) ?? value;
   })
-  phoneNumber!: string;
+  @Matches(/^0[35789]\d{8}$/, {
+    message: 'Số điện thoại chưa đúng (số di động 10 số), hoặc để trống.',
+  })
+  phoneNumber?: string;
 }
 
 /** Super admin bổ sung "khách mời của …" (và chức vụ, doanh nghiệp) cho khách đã có chỗ. */

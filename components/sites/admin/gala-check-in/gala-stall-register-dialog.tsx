@@ -162,7 +162,7 @@ export function GalaStallRegisterDialog({
         if (!open && !busy) onClose();
       }}
     >
-      <DialogContent className='max-h-[94dvh] overflow-y-auto rounded-2xl sm:max-w-[560px]'>
+      <DialogContent className='max-h-[94dvh] overflow-y-auto rounded-2xl p-4 sm:max-w-[560px] sm:p-6 max-sm:inset-0 max-sm:h-dvh max-sm:max-h-none max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-none max-sm:border-0 max-sm:flex max-sm:flex-col'>
         <DialogHeader className='text-left'>
           <DialogTitle className='flex items-center gap-2 text-xl'>
             <span className='inline-flex h-9 w-9 items-center justify-center rounded-full bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200'>
@@ -180,7 +180,7 @@ export function GalaStallRegisterDialog({
         </DialogHeader>
 
         <form
-          className='grid gap-4'
+          className='grid gap-4 max-sm:flex max-sm:flex-1 max-sm:flex-col'
           onSubmit={(e) => {
             e.preventDefault();
             void submit();
@@ -352,11 +352,11 @@ export function GalaStallRegisterDialog({
             </p>
           )}
 
-          <div className='grid gap-2 pt-1 sm:grid-cols-[1fr_auto]'>
+          <div className='sticky bottom-0 z-10 max-sm:mt-auto -mx-4 -mb-4 grid grid-cols-[1fr_auto] items-center gap-2 border-t border-border bg-background px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 sm:-mx-6 sm:-mb-6 sm:px-6'>
             <button
               type='submit'
               disabled={busy}
-              className='min-h-12 rounded-xl bg-amber-500 px-5 text-base font-bold text-amber-950 transition hover:bg-amber-400 disabled:opacity-50'
+              className='min-h-14 rounded-xl bg-amber-500 px-5 text-lg font-bold text-amber-950 transition hover:bg-amber-400 disabled:opacity-50'
             >
               {saving
                 ? 'Đang lưu…'

@@ -109,7 +109,7 @@ export class GalaGuestBookingService {
       event,
       seatId: dto.seatId.trim().toUpperCase(),
       fullName: dto.fullName,
-      phone: dto.phoneNumber,
+      phone: dto.phoneNumber ?? '',
     };
     const extra: GuestExtra = {
       jobTitle: dto.jobTitle ?? '',
@@ -167,7 +167,8 @@ export class GalaGuestBookingService {
     const { event, seatId, fullName, phone } = booking;
     return this.prisma.$transaction(async (tx) => {
       // Xếp hàng theo SĐT: cùng một số gửi cho hai ghế thì chỉ một ghế được giữ.
-      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`gala-guest:${event.id}:${phone}`}))`;
+      // Không có SĐT (admin chỉ nhập tên) thì xếp hàng theo ghế.
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`gala-guest:${event.id}:${phone || seatId}`}))`;
 
       const issued = await this.findIssuedOrAssertBookable(tx, booking);
       if (issued) return issued;
@@ -243,6 +244,12 @@ export class GalaGuestBookingService {
 
     // Web này chỉ biết các tài khoản ACTA đã từng đăng nhập ở đây (bảng
     // gala_acta_users), không tra được cả cơ sở dữ liệu ACTA.
+    // Admin thêm khách chỉ có tên: không có SĐT để kiểm trùng.
+    if (!phone) {
+      if (seat.registered) throw this.seatTaken();
+      return null;
+    }
+
     const account = await db.actaUser.findFirst({
       where: { phoneNumber: phone },
       select: { id: true },

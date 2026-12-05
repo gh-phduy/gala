@@ -103,6 +103,8 @@ export function GalaLetterDialog({
 }: GalaLetterDialogProps) {
   // Đọc từ ảnh thư hoặc điền tay; đổi qua lại ngay trong hộp.
   const [useLetter, setUseLetter] = useState(mode === 'letter');
+  // Điền tay: ô phụ gấp lại, chỉ cần họ tên là tạo được chỗ.
+  const [showMore, setShowMore] = useState(false);
   const readLetter = useReadGalaLetter();
   const createGuest = useCreateGalaGuest();
   const updateInfo = useUpdateGalaGuestInfo();
@@ -311,7 +313,7 @@ export function GalaLetterDialog({
         if (!open && !busy) onClose();
       }}
     >
-      <DialogContent className='max-h-[94dvh] overflow-y-auto rounded-2xl sm:max-w-[640px]'>
+      <DialogContent className='max-h-[94dvh] overflow-y-auto rounded-2xl p-4 sm:max-w-[640px] sm:p-6 max-sm:inset-0 max-sm:h-dvh max-sm:max-h-none max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-none max-sm:border-0 max-sm:flex max-sm:flex-col'>
         <DialogHeader className='text-left'>
           <DialogTitle className='flex items-center gap-2 text-xl'>
             <span className='inline-flex h-9 w-9 items-center justify-center rounded-full bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200'>
@@ -352,7 +354,7 @@ export function GalaLetterDialog({
         )}
 
         <form
-          className='grid gap-4'
+          className='grid gap-4 max-sm:flex max-sm:flex-1 max-sm:flex-col'
           onSubmit={(e) => {
             e.preventDefault();
             void submit();
@@ -500,8 +502,11 @@ export function GalaLetterDialog({
                 onChange={(e) => set('fullName')(e.target.value)}
                 maxLength={120}
                 required
+                autoFocus={!useLetter}
                 autoComplete='off'
-                className={INPUT}
+                enterKeyHint='done'
+                placeholder='VD: Nguyễn Văn An'
+                className={`${INPUT} h-14 text-lg`}
               />
             </Field>
           )}
@@ -528,126 +533,8 @@ export function GalaLetterDialog({
             </div>
           )}
 
-          <Field
-            id='letter-invited-by'
-            label='Khách mời của'
-            hint='lãnh đạo giới thiệu'
-          >
-            <input
-              id='letter-invited-by'
-              value={form.invitedBy}
-              onChange={(e) => set('invitedBy')(e.target.value)}
-              maxLength={160}
-              autoComplete='off'
-              placeholder='VD: Vi Mộng Hằng'
-              list='gala-invited-by-options'
-              className={INPUT}
-            />
-            <datalist id='gala-invited-by-options'>
-              {invitedByOptions.map((name) => (
-                <option key={name} value={name} />
-              ))}
-            </datalist>
-          </Field>
-
-          <div className='grid gap-4 sm:grid-cols-2'>
-            <Field id='letter-job' label='Chức vụ'>
-              <input
-                id='letter-job'
-                value={form.jobTitle}
-                onChange={(e) => set('jobTitle')(e.target.value)}
-                maxLength={80}
-                autoComplete='off'
-                className={INPUT}
-              />
-            </Field>
-            <Field id='letter-company' label='Doanh nghiệp'>
-              <input
-                id='letter-company'
-                value={form.company}
-                onChange={(e) => set('company')(e.target.value)}
-                maxLength={160}
-                autoComplete='off'
-                className={INPUT}
-              />
-            </Field>
-          </div>
-
           {!isUpdate && (
             <>
-              <div className='grid gap-4 sm:grid-cols-[1fr_auto] sm:items-end'>
-                <Field
-                  id='letter-phone'
-                  label='Số điện thoại'
-                  hint='để soát vé'
-                >
-                  <input
-                    id='letter-phone'
-                    type='tel'
-                    inputMode='tel'
-                    value={form.phone}
-                    onChange={(e) => set('phone')(e.target.value)}
-                    maxLength={20}
-                    required
-                    autoComplete='off'
-                    placeholder='09xx xxx xxx'
-                    className={INPUT}
-                  />
-                </Field>
-                <div className='grid gap-1.5'>
-                  <span className='text-sm font-semibold'>
-                    Ảnh chân dung
-                    <span className='font-normal text-muted-foreground'>
-                      {' '}
-                      · nên có
-                    </span>
-                  </span>
-                  <div className='flex items-center gap-2'>
-                    <button
-                      type='button'
-                      onClick={() => portraitInput.current?.click()}
-                      disabled={busy}
-                      className='inline-flex h-12 items-center gap-2 rounded-xl border border-border px-3 text-sm font-semibold hover:bg-muted'
-                    >
-                      {portraitPreview ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img
-                          src={portraitPreview}
-                          alt='Ảnh chân dung đã chọn'
-                          className='h-9 w-7 rounded object-cover'
-                        />
-                      ) : (
-                        <ImagePlus className='h-5 w-5' aria-hidden='true' />
-                      )}
-                      {portrait ? 'Đổi ảnh' : 'Chọn ảnh'}
-                    </button>
-                    {portrait && (
-                      <button
-                        type='button'
-                        onClick={() => {
-                          setPortrait(null);
-                          setPortraitPreview(null);
-                        }}
-                        aria-label='Bỏ ảnh chân dung'
-                        className='inline-flex h-9 w-9 items-center justify-center rounded-full hover:bg-muted'
-                      >
-                        <X className='h-4 w-4' aria-hidden='true' />
-                      </button>
-                    )}
-                  </div>
-                  <input
-                    ref={portraitInput}
-                    type='file'
-                    accept='image/*'
-                    className='hidden'
-                    onChange={(e) => {
-                      void handlePortrait(e.target.files?.[0]);
-                      e.target.value = '';
-                    }}
-                  />
-                </div>
-              </div>
-
               <div className='grid grid-cols-2 gap-4'>
                 <Field id='letter-table' label='Bàn'>
                   <select
@@ -691,11 +578,149 @@ export function GalaLetterDialog({
             </>
           )}
 
-          <div className='grid gap-2 pt-1 sm:grid-cols-[1fr_auto]'>
+          {/* Thêm khách điền tay: ngoài họ tên, mọi ô gấp lại cho gọn. */}
+          {!isUpdate && !useLetter && !showMore ? (
+            <button
+              type='button'
+              onClick={() => setShowMore(true)}
+              className='flex min-h-12 w-full items-center justify-between gap-3 rounded-xl border border-dashed border-border px-4 text-left text-sm font-semibold text-muted-foreground hover:bg-muted'
+            >
+              <span>
+                + Thêm thông tin
+                <span className='block text-xs font-normal'>
+                  Khách mời của, SĐT, chức vụ, doanh nghiệp, ảnh · không bắt
+                  buộc
+                </span>
+              </span>
+            </button>
+          ) : (
+            <>
+              <Field
+                id='letter-invited-by'
+                label='Khách mời của'
+                hint='lãnh đạo giới thiệu'
+              >
+                <input
+                  id='letter-invited-by'
+                  value={form.invitedBy}
+                  onChange={(e) => set('invitedBy')(e.target.value)}
+                  maxLength={160}
+                  autoComplete='off'
+                  placeholder='VD: Vi Mộng Hằng'
+                  list='gala-invited-by-options'
+                  className={INPUT}
+                />
+                <datalist id='gala-invited-by-options'>
+                  {invitedByOptions.map((name) => (
+                    <option key={name} value={name} />
+                  ))}
+                </datalist>
+              </Field>
+
+              <div className='grid gap-4 sm:grid-cols-2'>
+                <Field id='letter-job' label='Chức vụ'>
+                  <input
+                    id='letter-job'
+                    value={form.jobTitle}
+                    onChange={(e) => set('jobTitle')(e.target.value)}
+                    maxLength={80}
+                    autoComplete='off'
+                    className={INPUT}
+                  />
+                </Field>
+                <Field id='letter-company' label='Doanh nghiệp'>
+                  <input
+                    id='letter-company'
+                    value={form.company}
+                    onChange={(e) => set('company')(e.target.value)}
+                    maxLength={160}
+                    autoComplete='off'
+                    className={INPUT}
+                  />
+                </Field>
+              </div>
+
+              {!isUpdate && (
+                <div className='grid gap-4 sm:grid-cols-[1fr_auto] sm:items-end'>
+                  <Field
+                    id='letter-phone'
+                    label='Số điện thoại'
+                    hint='không bắt buộc'
+                  >
+                    <input
+                      id='letter-phone'
+                      type='tel'
+                      inputMode='tel'
+                      value={form.phone}
+                      onChange={(e) => set('phone')(e.target.value)}
+                      maxLength={20}
+                      autoComplete='off'
+                      placeholder='09xx xxx xxx'
+                      className={INPUT}
+                    />
+                  </Field>
+                  <div className='grid gap-1.5'>
+                    <span className='text-sm font-semibold'>
+                      Ảnh chân dung
+                      <span className='font-normal text-muted-foreground'>
+                        {' '}
+                        · nên có
+                      </span>
+                    </span>
+                    <div className='flex items-center gap-2'>
+                      <button
+                        type='button'
+                        onClick={() => portraitInput.current?.click()}
+                        disabled={busy}
+                        className='inline-flex h-12 items-center gap-2 rounded-xl border border-border px-3 text-sm font-semibold hover:bg-muted'
+                      >
+                        {portraitPreview ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src={portraitPreview}
+                            alt='Ảnh chân dung đã chọn'
+                            className='h-9 w-7 rounded object-cover'
+                          />
+                        ) : (
+                          <ImagePlus className='h-5 w-5' aria-hidden='true' />
+                        )}
+                        {portrait ? 'Đổi ảnh' : 'Chọn ảnh'}
+                      </button>
+                      {portrait && (
+                        <button
+                          type='button'
+                          onClick={() => {
+                            setPortrait(null);
+                            setPortraitPreview(null);
+                          }}
+                          aria-label='Bỏ ảnh chân dung'
+                          className='inline-flex h-9 w-9 items-center justify-center rounded-full hover:bg-muted'
+                        >
+                          <X className='h-4 w-4' aria-hidden='true' />
+                        </button>
+                      )}
+                    </div>
+                    <input
+                      ref={portraitInput}
+                      type='file'
+                      accept='image/*'
+                      className='hidden'
+                      onChange={(e) => {
+                        void handlePortrait(e.target.files?.[0]);
+                        e.target.value = '';
+                      }}
+                    />
+                  </div>
+                </div>
+              )}
+            </>
+          )}
+
+          <div className='sticky bottom-0 z-10 max-sm:mt-auto -mx-4 -mb-4 grid grid-cols-[1fr_auto] gap-2 border-t border-border bg-background px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 sm:-mx-6 sm:-mb-6 sm:px-6'>
             <button
               type='submit'
               disabled={busy || (!isUpdate && !chosenSeatId)}
-              className='min-h-12 rounded-xl bg-amber-500 px-5 text-base font-bold text-amber-950 transition hover:bg-amber-400 disabled:opacity-50'
+              className='min-h-14 rounded-xl bg-amber-500 px-5 text-lg font-bold text-amber-950 transition hover:bg-amber-400 disabled:opacity-50'
             >
               {createGuest.isPending || updateInfo.isPending
                 ? 'Đang lưu…'
@@ -707,7 +732,7 @@ export function GalaLetterDialog({
               type='button'
               onClick={onClose}
               disabled={busy}
-              className='min-h-12 rounded-xl border border-border px-5 text-base font-semibold hover:bg-muted disabled:opacity-50'
+              className='min-h-14 rounded-xl border border-border px-5 text-base font-semibold hover:bg-muted disabled:opacity-50'
             >
               Hủy
             </button>
