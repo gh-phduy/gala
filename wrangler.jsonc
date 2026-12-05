@@ -21,5 +21,11 @@
   "vars": {
     "ACTA_API_URL": "https://api.acta.vn"
   },
+  // Bản lưu tạm dùng chung giữa các isolate cho sơ đồ và danh sách khách
+  // (gói Free chỉ cho 10ms CPU mỗi yêu cầu). Xem worker/gala-response-cache.ts.
+  "durable_objects": {
+    "bindings": [{ "name": "GALA_CACHE", "class_name": "GalaResponseCache" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["GalaResponseCache"] }],
   "observability": { "enabled": true }
 }

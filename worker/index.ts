@@ -1,4 +1,5 @@
 import { PrismaPg } from '@prisma/adapter-pg';
+import { GalaResponseCache } from './gala-response-cache';
 import { PrismaClient } from './generated/prisma/client';
 import { ActaApi, readBearer, type ActaProfile } from './acta/acta-api';
 import { GALA_PHOTO_PATH, UploadthingStorageAdapter } from './logs-retention/uploadthing-storage.adapter';
@@ -64,6 +65,8 @@ export interface Env {
   OPENAI_API_KEY?: string;
   /** Model đọc thư, mặc định gpt-6.1-terra. */
   OPENAI_LETTER_MODEL?: string;
+  /** Bản lưu tạm dùng chung giữa các isolate (worker/gala-response-cache.ts). */
+  GALA_CACHE?: DurableObjectNamespace<GalaResponseCache>;
 }
 
 /** Mọi service của một request, dựng tay thay cho DI của NestJS. */
@@ -605,51 +608,92 @@ async function handleApi(request: Request, env: Env, url: URL): Promise<Response
   }
 }
 
+/** Bản dùng chung còn mới trong bao lâu (mọi thay đổi qua API đều xóa ngay). */
+const SHARED_CACHE_MS = 30_000;
+
+function jsonText(body: string): Response {
+  return new Response(body, {
+    headers: { 'Content-Type': 'application/json; charset=utf-8', ...NO_STORE },
+  });
+}
+
+function sharedCache(env: Env): DurableObjectStub<GalaResponseCache> | null {
+  if (!env.GALA_CACHE) return null;
+  return env.GALA_CACHE.get(env.GALA_CACHE.idFromName('gala-v1'));
+}
+
+async function sha256(text: string): Promise<string> {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+/**
+ * GET đọc nhiều: lấy từ bản trong isolate (5 giây), rồi bản dùng chung (30 giây),
+ * chỉ khi cả hai trống mới đọc DB. Bản dùng chung lỗi thì vẫn đọc DB như cũ.
+ */
+async function cachedGet(
+  request: Request,
+  env: Env,
+  url: URL,
+  ctx: ExecutionContext,
+  local: Map<string, { body: string; at: number }>,
+  localMs: number,
+  key: string,
+): Promise<Response> {
+  const hit = local.get(key);
+  if (hit && Date.now() - hit.at < localMs) return jsonText(hit.body);
+  const stub = sharedCache(env);
+  let gen = -1;
+  if (stub) {
+    try {
+      const shared = await stub.read(key, SHARED_CACHE_MS);
+      if (shared.body !== null) {
+        local.set(key, { body: shared.body, at: Date.now() });
+        return jsonText(shared.body);
+      }
+      gen = shared.gen;
+    } catch (error) {
+      console.error('[gala] Bản lưu tạm dùng chung lỗi:', error instanceof Error ? error.message : String(error));
+    }
+  }
+  const res = await handleApi(request, env, url);
+  if (!res.ok) return res;
+  const body = await res.text();
+  local.set(key, { body, at: Date.now() });
+  if (local.size > 300) local.delete(local.keys().next().value as string);
+  if (stub && gen >= 0) ctx.waitUntil(stub.write(key, body, gen).catch(() => undefined));
+  return new Response(body, { status: res.status, headers: res.headers });
+}
+
+export { GalaResponseCache };
+
 export default {
-  async fetch(request: Request, env: Env): Promise<Response> {
+  async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(request.url);
     if (url.pathname.startsWith('/api/')) {
-      // Sơ đồ công khai được hỏi liên tục (khách 15 giây, admin 10 giây/lần) và
-      // gói Free chỉ cho 10ms CPU mỗi yêu cầu: trả bản lưu tạm trong isolate.
+      // Sơ đồ công khai và danh sách ở admin được hỏi liên tục, gói Free chỉ cho
+      // 10ms CPU mỗi yêu cầu: trả bản lưu tạm thay vì đọc DB mỗi lần.
       const layoutSlug = /^\/api\/gala-events\/([^/]+)\/layout\/?$/.exec(url.pathname)?.[1];
       if (request.method === 'GET' && layoutSlug) {
-        const hit = layoutCache.get(layoutSlug);
-        if (hit && Date.now() - hit.at < LAYOUT_CACHE_MS) {
-          return new Response(hit.body, {
-            headers: { 'Content-Type': 'application/json; charset=utf-8', ...NO_STORE },
-          });
-        }
-        const res = await handleApi(request, env, url);
-        if (res.ok) {
-          const body = await res.text();
-          layoutCache.set(layoutSlug, { body, at: Date.now() });
-          return new Response(body, { status: res.status, headers: res.headers });
-        }
-        return res;
+        return cachedGet(request, env, url, ctx, layoutCache, LAYOUT_CACHE_MS, `layout ${layoutSlug}`);
       }
+      // Theo token + URL, nên chỉ đúng người đã được duyệt mới nhận lại bản lưu.
       const token = request.headers.get('authorization') ?? '';
-      if (request.method === 'GET' && token && /^\/api\/admin\/gala-events\/[^/]+\/(guests|table-reps)\/?$/.test(url.pathname)) {
-        const key = `${token} ${url.pathname}${url.search}`;
-        const hit = adminCache.get(key);
-        if (hit && Date.now() - hit.at < ADMIN_CACHE_MS) {
-          return new Response(hit.body, {
-            headers: { 'Content-Type': 'application/json; charset=utf-8', ...NO_STORE },
-          });
-        }
-        const res = await handleApi(request, env, url);
-        if (res.ok) {
-          const body = await res.text();
-          adminCache.set(key, { body, at: Date.now() });
-          if (adminCache.size > 300) adminCache.delete(adminCache.keys().next().value as string);
-          return new Response(body, { status: res.status, headers: res.headers });
-        }
-        return res;
+      if (
+        request.method === 'GET' &&
+        token &&
+        /^\/api\/admin\/gala-events\/[^/]+\/(guests|table-reps)\/?$/.test(url.pathname)
+      ) {
+        const key = `admin ${await sha256(token)} ${url.pathname}${url.search}`;
+        return cachedGet(request, env, url, ctx, adminCache, ADMIN_CACHE_MS, key);
       }
       const res = await handleApi(request, env, url);
       // Có thay đổi thì lần hỏi sau đọc lại DB ngay.
       if (request.method !== 'GET') {
         layoutCache.clear();
         adminCache.clear();
+        const stub = sharedCache(env);
+        if (stub) await stub.clear().catch(() => undefined);
       }
       return res;
     }
